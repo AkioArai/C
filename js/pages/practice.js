@@ -137,7 +137,7 @@ export class PracticePage {
           <div class="task-top"><div class="kicker">${TASK_TOPICS[t.topic]}</div>
             <nav class="task-nav">${(() => { const i = TASKS.indexOf(t), p = TASKS[i - 1], n = TASKS[i + 1]; return `${p ? `<a class="tb-b" href="#/practice/${p.id}" title="Предыдущая: ${esc(p.title)}">‹</a>` : '<span class="tb-b" aria-disabled="true">‹</span>'}<span>${i + 1} / ${TASKS.length}</span>${n ? `<a class="tb-b" href="#/practice/${n.id}" title="Следующая: ${esc(n.title)}">›</a>` : '<span class="tb-b" aria-disabled="true">›</span>'}`; })()}</nav></div>
           <h1>${esc(t.title)}</h1>
-          <div class="task-badges"><span class="pill lvl-${t.level}">${LEVELS[t.level].name}</span>${solved[t.id] ? '<span class="pill ok">✓ решено</span>' : ''}<span class="pill">${t.tests.length} тестов</span></div>
+          <div class="task-badges"><span class="pill lvl-${t.level}">${LEVELS[t.level].name}</span>${solved[t.id] ? '<span class="pill ok">✓ решено</span>' : ''}<span class="pill">${t.tests.length} тестов</span>${t.topic === 'sr' ? `<a class="pill wk-link" href="#/works/${t.id}">Подробный разбор →</a>` : ''}</div>
           ${t.text}
           <h3>Входные данные</h3><p>${t.input}</p>
           <h3>Выходные данные</h3><p>${t.output}</p>

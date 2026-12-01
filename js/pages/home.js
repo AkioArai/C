@@ -119,6 +119,11 @@ export class HomePage {
         </button>
       </section>
 
+      <section class="hx-works">
+        <div><small>Лабораторные и самостоятельные</small><h3>Разборы ЛР и СР — от условия до сдачи</h3><p>14 работ: ловушки формата, математика, сборка программы по шагам, разметка вывода и посимвольная сверка вашего решения с эталоном.</p></div>
+        <button class="btn primary big" data-home="works">Открыть разборы${ARROW}</button>
+      </section>
+
       <section class="hx-sec">
         <h2>Запустите пример — и посмотрите внутрь</h2>
         <div class="hx-ex">${featured.map((ex, i) => `<button class="hx-exi" data-home="example:${ex.id}" style="--i:${i}"><small>${esc(ex.group)}</small><b>${esc(ex.title)}</b><code>${esc(ex.code.split('\n').find(l => /printf|scanf|for|while|->/.test(l))?.trim() || '')}</code><span class="hx-play">${I('<path d="M7 5l12 7-12 7z"/>')}</span></button>`).join('')}</div>
@@ -129,6 +134,7 @@ export class HomePage {
         ${standalone ? '' : `<button data-home="install">${I('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>')}Установить приложение</button>`}
         <button data-home="export">${I('<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 21h14"/>')}Сохранить прогресс в файл</button>
         <button data-home="import">${I('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>')}Загрузить прогресс</button>
+        <button data-home="works">${I('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h5"/>')}Разборы ЛР и СР</button>
         <button data-home="speed">${I('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>')}Как писать код быстрее</button>
       </footer>
     </div></div>`;

@@ -2,6 +2,8 @@
 import { Lab } from './lab.js';
 import { LearnPage } from './pages/learn.js';
 import { PracticePage, updateProgressPill } from './pages/practice.js';
+import { WorksPage } from './pages/works.js';
+import { WORKS } from './content/works.js';
 import { HomePage } from './pages/home.js';
 import { DrillPage } from './pages/drill.js';
 import { stats as xpStats, onXp } from './ui/xp.js';
@@ -23,7 +25,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // ——— защита от «смеси версий»: страница и код должны быть из одного обновления ———
-export const APP_VERSION = '19';
+export const APP_VERSION = '20';
 {
   const pageVer = document.querySelector('meta[name="app-version"]')?.content;
   if (pageVer !== APP_VERSION && !sessionStorage.getItem('cu.verfix')) {
@@ -60,13 +62,14 @@ $('[data-explorer]').addEventListener('click', (e) => {
   if (currentView === 'lab' && lab) { e.preventDefault(); lab.toggleSide(); }
 });
 
-let lab, learn, practice, home, drill, currentView = '';
+let lab, learn, practice, home, drill, works, currentView = '';
 
 function ensure(name) {
   if (name === 'lab' && !lab) lab = new Lab(document.getElementById('view-lab'), { openSettings: (cat) => settingsDlg.open(cat), onCrumb: () => crumb() });
   if (name === 'drill' && !drill) drill = new DrillPage(document.getElementById('view-drill'), { openInLab });
   if (name === 'learn' && !learn) learn = new LearnPage(document.getElementById('view-learn'), { openInLab });
   if (name === 'practice' && !practice) practice = new PracticePage(document.getElementById('view-practice'), { openInLab });
+  if (name === 'works' && !works) works = new WorksPage(document.getElementById('view-works'), { openInLab });
   if (name === 'home' && !home) home = new HomePage(document.getElementById('view-home'), { action: homeAction });
 }
 function go(name) { if (!location.hash.startsWith('#/' + name)) location.hash = '#/' + name; }
@@ -85,6 +88,7 @@ function homeAction(act, arg) {
   else if (act === 'palette') palette.open();
   else if (act === 'learn') location.hash = '#/learn/' + arg;
   else if (act === 'task') location.hash = '#/practice/' + arg;
+  else if (act === 'works') location.hash = '#/works' + (arg ? '/' + arg : '');
   else if (act === 'file') openFile(arg);
   else if (act === 'example') { const ex = EXAMPLES.find(e => e.id === arg); if (ex) openExample(ex); }
   else if (act === 'tour') startTour();
@@ -96,7 +100,7 @@ function homeAction(act, arg) {
 }
 
 // ——— «хлебные крошки» в заголовке: где я и что открыто ———
-const NAMES = { home: 'Главная', lab: 'Код', learn: 'Теория', practice: 'Задачи', drill: 'Тренажёр' };
+const NAMES = { home: 'Главная', lab: 'Код', learn: 'Теория', practice: 'Задачи', drill: 'Тренажёр', works: 'Разборы ЛР и СР' };
 function crumb() {
   const el = $('[data-crumb]');
   let tail = '';
@@ -110,13 +114,16 @@ function crumb() {
     const id = (location.hash.split('/')[2]) || '';
     const t = TASKS.find(x => x.id === id);
     if (t) tail = `<b>${esc(t.title)}</b>`;
+  } else if (currentView === 'works') {
+    const w = WORKS.find(x => x.id === (location.hash.split('/')[2] || ''));
+    if (w) tail = `<b>${esc(w.kind)}-${w.num}. ${esc(w.title)}</b>`;
   }
   el.innerHTML = `<span>${NAMES[currentView] || ''}</span>${tail ? '<span class="sep">/</span>' + tail : ''}`;
 }
 
 function route() {
   const [, name = 'home', ...rest] = (location.hash || '#/home').split('/');
-  const view = ['home', 'lab', 'learn', 'practice', 'drill'].includes(name) ? name : 'home';
+  const view = ['home', 'lab', 'learn', 'practice', 'drill', 'works'].includes(name) ? name : 'home';
   try { ensure(view); } catch (err) { console.error(err); lastStack = String(err.stack || '').slice(0, 1500); showCrash(err.message); if (view === 'lab') lab = null; return; }
   currentView = view;
   document.body.dataset.view = view;
@@ -127,6 +134,7 @@ function route() {
   if (view === 'learn') learn.open(rest[0]);
   if (view === 'practice') practice.open(rest[0]);
   if (view === 'drill') drill.open(rest[0]);
+  if (view === 'works') works.open(rest[0]);
   if (view === 'lab') {
     lab.renderer.resize();
     if (rest[0] === 's' && rest[1]) { const enc = rest[1]; history.replaceState(null, '', '#/lab'); lab.openShared(enc); }
@@ -200,6 +208,8 @@ function commands() {
     ...THEME_ORDER.map(n => C(`Тема: ${THEMES[n].name}`, () => cycleTheme(n), '', 'theme цвет оформление')),
     C('Выровнять отступы в коде', () => L().formatCode(), 'Shift+Alt+F', 'format форматировать prettier'),
     C('Поделиться кодом: скопировать ссылку', () => L().share(), '', 'share ссылка link'),
+    C('Разборы ЛР и СР', () => { location.hash = '#/works'; }, '', 'лабораторные самостоятельные лр ср разбор работы сдать'),
+    ...WORKS.map(w => C(`Разбор ${w.kind}-${w.num}${w.variant ? ' (' + w.variant + ')' : ''}: ${w.title}`, () => { location.hash = '#/works/' + w.id; }, '', 'разбор лабораторная самостоятельная ' + w.tags.join(' '))),
     C('Тренажёр: угадай вывод', () => { location.hash = '#/drill/quiz'; }, '', 'drill quiz викторина'),
     C('Таблица ASCII', () => { location.hash = '#/drill/ascii'; }, '', 'ascii коды символов'),
     C('Приоритет операций и расстановка скобок', () => { location.hash = '#/drill/prec'; }, '', 'precedence приоритет скобки'),
