@@ -17,6 +17,8 @@ export const TASK_TOPICS = {
   6: 'Тема 6. Вычислительные методы',
   7: 'Тема 7. Массивы и указатели',
   8: 'Тема 8. Функции',
+  9: 'Тема 9. Передача параметров',
+  10: 'Тема 10. Рекурсия',
   sr: 'По образцу лабораторных и самостоятельных работ',
 };
 
@@ -2388,6 +2390,377 @@ int main(void) {
         }
     }
     printf("%ld\\n", bestX);
+    return 0;
+}
+`,
+  },
+  {
+    id: 't9-base3', topic: 9, level: 'easy', title: 'Из троичной системы в десятичную',
+    text: '<p>Напишите функцию <code>long BASEto10(long a)</code>, которая переводит число из троичной системы счисления в десятичную (см. урок 9.5). Троичное число вводится как обычное целое из цифр 0, 1, 2. <code>main</code> вводит число, вызывает функцию и выводит результат.</p>',
+    input: 'Целое неотрицательное число из цифр 0, 1, 2.', output: 'Это число в десятичной системе.',
+    tests: ['2101', '0', '1', '222', '1000000', '120120'],
+    hints: ['Вес разряда k начинается с 1 и каждый раз умножается на 3.', 'Цикл: while (a) { a10 += k * (a % 10); k *= 3; a /= 10; }'],
+    solution: `#include <stdio.h>
+#define BASE 3
+
+long BASEto10(long a) {
+    long k = 1, a10 = 0;
+    while (a) {
+        a10 += k * (a % 10);
+        k *= BASE;
+        a /= 10;
+    }
+    return a10;
+}
+
+int main(void) {
+    long x;
+    scanf("%ld", &x);
+    printf("%ld\\n", BASEto10(x));
+    return 0;
+}
+`,
+  },
+  {
+    id: 't9-sort3', topic: 9, level: 'easy', title: 'Упорядочить три числа',
+    text: '<p>Напишите функцию <code>void sort3(int *a, int *b, int *c)</code>, которая переставляет значения трёх переменных так, чтобы <code>*a ≤ *b ≤ *c</code>. Используйте вспомогательную функцию <code>swap(int *x, int *y)</code>. <code>main</code> вводит три числа, вызывает sort3 и выводит их.</p>',
+    input: 'Три целых числа.', output: 'Те же числа по возрастанию через пробел.',
+    tests: ['3 1 2', '1 2 3', '3 2 1', '5 5 1', '-4 10 0', '7 7 7'],
+    hints: ['Три сравнения: если *a > *b — swap(a, b); если *b > *c — swap(b, c); и снова если *a > *b — swap(a, b).', 'Внутри sort3 a, b, c уже адреса, поэтому в swap их передают без &: swap(a, b).'],
+    solution: `#include <stdio.h>
+
+void swap(int *x, int *y) {
+    int t = *x;
+    *x = *y;
+    *y = t;
+}
+
+void sort3(int *a, int *b, int *c) {
+    if (*a > *b) swap(a, b);
+    if (*b > *c) swap(b, c);
+    if (*a > *b) swap(a, b);
+}
+
+int main(void) {
+    int x, y, z;
+    scanf("%d %d %d", &x, &y, &z);
+    sort3(&x, &y, &z);
+    printf("%d %d %d\\n", x, y, z);
+    return 0;
+}
+`,
+  },
+  {
+    id: 't9-extern', topic: 9, level: 'easy', title: 'Статистика во внешних переменных',
+    text: '<p>Опишите внешние переменные <code>count</code>, <code>sum</code> и <code>max</code>. Функция <code>void add(int x)</code> учитывает очередное число: увеличивает count и sum и обновляет max. <code>main</code> вводит числа до нуля (ноль не учитывается), вызывает add для каждого и выводит количество, сумму и максимум. Гарантируется, что до нуля есть хотя бы одно число.</p>',
+    input: 'Целые числа, последнее — 0.', output: 'Три числа через пробел: количество, сумма, максимум.',
+    tests: ['5 3 8 0', '-1 -7 -3 0', '42 0', '1 2 3 4 5 6 7 8 9 10 0'],
+    hints: ['Внешние переменные описываются над всеми функциями: int count = 0, sum = 0, max;', 'Первое число нужно записать в max без сравнения: if (count == 0 || x > max) max = x; — до увеличения count.'],
+    solution: `#include <stdio.h>
+
+int count = 0, sum = 0, max;
+
+void add(int x) {
+    if (count == 0 || x > max) max = x;
+    count++;
+    sum += x;
+}
+
+int main(void) {
+    int x;
+    scanf("%d", &x);
+    while (x != 0) {
+        add(x);
+        scanf("%d", &x);
+    }
+    printf("%d %d %d\\n", count, sum, max);
+    return 0;
+}
+`,
+  },
+  {
+    id: 't9-digits', topic: 9, level: 'hard', title: 'Цифры числа: три результата',
+    text: '<p>Напишите функцию <code>int digits(long n, int *sum, int *maxd)</code>. Она возвращает количество цифр числа n, а через параметры-указатели — сумму цифр и наибольшую цифру. Для отрицательного n учитывайте его модуль, для 0 — одна цифра 0. Выведите результаты в <code>main</code>.</p>',
+    input: 'Целое число n.', output: 'Три числа через пробел: количество цифр, сумма цифр, наибольшая цифра.',
+    tests: ['12345', '0', '-907', '1000000', '999999999', '5'],
+    hints: ['Сначала сделайте n неотрицательным: if (n < 0) n = -n;', 'Цикл do { ... } while (n > 0); обработает и n = 0: одна цифра 0.', 'В функции пишите по адресам: *sum += d; if (d > *maxd) *maxd = d;'],
+    solution: `#include <stdio.h>
+
+int digits(long n, int *sum, int *maxd) {
+    int k = 0;
+    if (n < 0) n = -n;
+    *sum = 0;
+    *maxd = 0;
+    do {
+        int d = n % 10;
+        *sum += d;
+        if (d > *maxd) *maxd = d;
+        k++;
+        n /= 10;
+    } while (n > 0);
+    return k;
+}
+
+int main(void) {
+    long n;
+    int s, m, k;
+    scanf("%ld", &n);
+    k = digits(n, &s, &m);
+    printf("%d %d %d\\n", k, s, m);
+    return 0;
+}
+`,
+  },
+  {
+    id: 't9-tobase', topic: 9, level: 'hard', title: 'Из десятичной в систему с основанием b',
+    text: '<p>Напишите функцию <code>long tenToBASE(long a, int b)</code>, обратную функции BASEto10: она переводит неотрицательное десятичное число a в систему с основанием b (2 ≤ b ≤ 9) и возвращает результат, записанный цифрами как обычное десятичное число. Например, tenToBASE(64, 3) = 2101.</p>',
+    input: 'Два целых числа: a (0 ≤ a ≤ 100000) и основание b.', output: 'Запись числа a в системе с основанием b.',
+    tests: ['64 3', '0 2', '10 2', '255 8', '100000 9', '1023 2'],
+    hints: ['Остаток a % b — очередная цифра справа, a /= b — переход к следующей.', 'Собирайте результат с весами 1, 10, 100, …: r += k * (a % b); k *= 10;'],
+    solution: `#include <stdio.h>
+
+long tenToBASE(long a, int b) {
+    long r = 0, k = 1;
+    while (a) {
+        r += k * (a % b);
+        k *= 10;
+        a /= b;
+    }
+    return r;
+}
+
+int main(void) {
+    long a;
+    int b;
+    scanf("%ld %d", &a, &b);
+    printf("%ld\\n", tenToBASE(a, b));
+    return 0;
+}
+`,
+  },
+  {
+    id: 't9-convert', topic: 9, level: 'extreme', title: 'Перевод между системами с кодом ошибки',
+    text: '<p>Пользователь вводит число x, записанное в системе с основанием p, и новое основание q (2 ≤ p, q ≤ 10). Переведите число в систему q через десятичную.</p><p>Функция <code>int toDec(long x, int p, long *res)</code> возвращает код ошибки: 0 — всё в порядке, 1 — в записи есть цифра, недопустимая для основания p (тогда *res не меняется). Функция <code>long fromDec(long a, int q)</code> переводит из десятичной системы. Все сообщения выводит только <code>main</code>.</p>',
+    input: 'Три целых числа: x (неотрицательное), p и q.', output: 'Число в системе q или строка <code>Error: bad digit</code>.',
+    check: 'exact',
+    tests: ['2101 3 10', '1010 2 8', '777 8 2', '129 2 10', '0 5 3', '64 10 3', '1234 4 9'],
+    hints: ['В toDec проверяйте каждую цифру: if (x % 10 >= p) return 1;', 'Результат пишите по адресу только в конце, если ошибок не было: *res = a; return 0;', 'main: if (toDec(x, p, &d)) printf("Error: bad digit\\n"); else printf("%ld\\n", fromDec(d, q));'],
+    solution: `#include <stdio.h>
+
+int toDec(long x, int p, long *res) {
+    long a = 0, k = 1;
+    while (x) {
+        if (x % 10 >= p) return 1;
+        a += k * (x % 10);
+        k *= p;
+        x /= 10;
+    }
+    *res = a;
+    return 0;
+}
+
+long fromDec(long a, int q) {
+    long r = 0, k = 1;
+    while (a) {
+        r += k * (a % q);
+        k *= 10;
+        a /= q;
+    }
+    return r;
+}
+
+int main(void) {
+    long x, d;
+    int p, q;
+    scanf("%ld %d %d", &x, &p, &q);
+    if (toDec(x, p, &d))
+        printf("Error: bad digit\\n");
+    else
+        printf("%ld\\n", fromDec(d, q));
+    return 0;
+}
+`,
+  },
+  {
+    id: 't10-sumdig', topic: 10, level: 'easy', title: 'Сумма цифр рекурсией',
+    text: '<p>Напишите <b>рекурсивную</b> функцию <code>int sumdig(int n)</code>, которая возвращает сумму цифр неотрицательного числа n. Циклы использовать нельзя.</p>',
+    input: 'Целое неотрицательное число n.', output: 'Сумма его цифр.',
+    tests: ['12345', '0', '9', '1000', '987654321'],
+    hints: ['Условие останова: если n < 10, сумма равна самому n.', 'Иначе: последняя цифра плюс сумма цифр остального числа — n % 10 + sumdig(n / 10).'],
+    solution: `#include <stdio.h>
+
+int sumdig(int n) {
+    if (n < 10)
+        return n;
+    return n % 10 + sumdig(n / 10);
+}
+
+int main(void) {
+    int n;
+    scanf("%d", &n);
+    printf("%d\\n", sumdig(n));
+    return 0;
+}
+`,
+  },
+  {
+    id: 't10-gcd', topic: 10, level: 'easy', title: 'НОД по Евклиду рекурсией',
+    text: '<p>Напишите рекурсивную функцию <code>int gcd(int a, int b)</code> — наибольший общий делитель по алгоритму Евклида: НОД(a, 0) = a, НОД(a, b) = НОД(b, a mod b).</p>',
+    input: 'Два целых неотрицательных числа, не оба нули.', output: 'Их НОД.',
+    tests: ['12 18', '17 5', '100 0', '0 7', '1071 462', '1000000 625'],
+    hints: ['Формула почти дословно становится кодом.', 'if (b == 0) return a; return gcd(b, a % b);'],
+    solution: `#include <stdio.h>
+
+int gcd(int a, int b) {
+    if (b == 0)
+        return a;
+    return gcd(b, a % b);
+}
+
+int main(void) {
+    int a, b;
+    scanf("%d %d", &a, &b);
+    printf("%d\\n", gcd(a, b));
+    return 0;
+}
+`,
+  },
+  {
+    id: 't10-bin', topic: 10, level: 'hard', title: 'Двоичная запись: действие на возврате',
+    text: '<p>Напишите рекурсивную функцию <code>void bin(int n)</code>, которая печатает двоичную запись неотрицательного числа n <b>в прямом порядке</b> (старшие разряды слева). Массивы и циклы использовать нельзя.</p>',
+    input: 'Целое неотрицательное число n.', output: 'Двоичная запись n.',
+    tests: ['10', '0', '1', '255', '1024', '1000000'],
+    hints: ['Это форма «действие на возврате»: сначала вызов для n / 2, потом печать n % 2.', 'if (n >= 2) bin(n / 2); printf("%d", n % 2);'],
+    solution: `#include <stdio.h>
+
+void bin(int n) {
+    if (n >= 2)
+        bin(n / 2);
+    printf("%d", n % 2);
+}
+
+int main(void) {
+    int n;
+    scanf("%d", &n);
+    bin(n);
+    printf("\\n");
+    return 0;
+}
+`,
+  },
+  {
+    id: 't10-fib', topic: 10, level: 'hard', title: 'Числа Фибоначчи и счётчик вызовов',
+    text: '<p>Числа Фибоначчи: F(0) = 0, F(1) = 1, F(n) = F(n−1) + F(n−2). Напишите рекурсивную функцию <code>long fib(int n)</code> по этой формуле и посчитайте во <b>внешней переменной</b> calls, сколько раз она была вызвана. Убедитесь, как быстро растёт число вызовов.</p>',
+    input: 'Целое n (0 ≤ n ≤ 20).', output: 'Два числа через пробел: F(n) и количество вызовов fib.',
+    tests: ['0', '1', '2', '5', '10', '15', '20'],
+    hints: ['Внешняя переменная: long calls = 0; — увеличивайте её первой строкой fib.', 'if (n < 2) return n; return fib(n - 1) + fib(n - 2);'],
+    solution: `#include <stdio.h>
+
+long calls = 0;
+
+long fib(int n) {
+    calls++;
+    if (n < 2)
+        return n;
+    return fib(n - 1) + fib(n - 2);
+}
+
+int main(void) {
+    int n;
+    long f;
+    scanf("%d", &n);
+    f = fib(n);
+    printf("%ld %ld\\n", f, calls);
+    return 0;
+}
+`,
+  },
+  {
+    id: 't10-trace', topic: 10, level: 'hard', title: 'Трассировка факториала (упр. 10.1)',
+    text: '<p>Дополните программу рекурсивного вычисления факториала выводом таблицы трассировки. На <b>спуске</b> каждый уровень печатает строку <code>level L: descent i=I</code>, на <b>возврате</b> — <code>level L: return R</code>, где R — значение, которое возвращает этот уровень. Первый вызов fact из main — уровень 1. После таблицы выведите <code>n!=…</code>.</p><pre class="code-sch">level 1: descent i=3\nlevel 2: descent i=2\nlevel 3: descent i=1\nlevel 3: return 1\nlevel 2: return 2\nlevel 1: return 6\nn!=6</pre>',
+    input: 'Целое n (1 ≤ n ≤ 15).', output: 'Строки трассировки и n!=… в конце.',
+    check: 'exact',
+    tests: ['3', '1', '5', '10', '15'],
+    hints: ['Добавьте в функцию второй параметр — номер уровня: long fact(int i, int level). Рекурсивный вызов: fact(i - 1, level + 1).', 'Печать на спуске — в начале функции, на возврате — перед return. Значение возврата сначала сохраните в переменную r.'],
+    solution: `#include <stdio.h>
+
+long fact(int i, int level) {
+    long r;
+    printf("level %d: descent i=%d\\n", level, i);
+    if (i <= 1)
+        r = 1;
+    else
+        r = i * fact(i - 1, level + 1);
+    printf("level %d: return %ld\\n", level, r);
+    return r;
+}
+
+int main(void) {
+    int n;
+    long f;
+    scanf("%d", &n);
+    f = fact(n, 1);
+    printf("n!=%ld\\n", f);
+    return 0;
+}
+`,
+  },
+  {
+    id: 't10-roots', topic: 10, level: 'extreme', title: 'Вложенные корни с трассировкой (упр. 10.2)',
+    text: '<p>С помощью рекурсивной функции найдите значение R(n, a) = √(a + √(a + … + √a)), где корней ровно n. Для n = 1: R = √a; для n &gt; 1: R(n, a) = √(a + R(n − 1, a)).</p><p>Выведите таблицу трассировки: на спуске <code>level L: descent n=N</code>, на возврате <code>level L: return V</code>, где V — значение уровня с 6 знаками после точки. Первый вызов — уровень 1. В конце — <code>R=V</code>.</p><pre class="code-sch">level 1: descent n=2\nlevel 2: descent n=1\nlevel 2: return 1.414214\nlevel 1: return 1.847759\nR=1.847759</pre>',
+    input: 'Два целых числа: n (1 ≤ n ≤ 12) и a (a ≥ 0).', output: 'Строки трассировки и R=… в конце.',
+    check: 'exact',
+    tests: ['2 2', '1 9', '5 2', '3 0', '12 6', '4 1'],
+    hints: ['Функция с уровнем: double R(int n, int a, int level).', 'Условие останова: n == 1 — r = sqrt(a); иначе r = sqrt(a + R(n - 1, a, level + 1));', 'Не забудьте #include <math.h>.'],
+    solution: `#include <stdio.h>
+#include <math.h>
+
+double R(int n, int a, int level) {
+    double r;
+    printf("level %d: descent n=%d\\n", level, n);
+    if (n == 1)
+        r = sqrt(a);
+    else
+        r = sqrt(a + R(n - 1, a, level + 1));
+    printf("level %d: return %.6f\\n", level, r);
+    return r;
+}
+
+int main(void) {
+    int n, a;
+    double r;
+    scanf("%d %d", &n, &a);
+    r = R(n, a, 1);
+    printf("R=%.6f\\n", r);
+    return 0;
+}
+`,
+  },
+  {
+    id: 't10-hanoi', topic: 10, level: 'extreme', title: 'Ханойская башня',
+    text: '<p>На стержне 1 лежат n дисков, меньший на большем. Их нужно перенести на стержень 3, пользуясь стержнем 2. За ход переносится один диск, класть больший диск на меньший нельзя.</p><p>Напишите рекурсивную функцию <code>void hanoi(int n, int from, int to, int via)</code>, которая печатает ходы в виде <code>disk D: A -> B</code>. После ходов выведите их количество: <code>moves: M</code>.</p><pre class="code-sch">disk 1: 1 -> 2\ndisk 2: 1 -> 3\ndisk 1: 2 -> 3\nmoves: 3</pre>',
+    input: 'Целое n (1 ≤ n ≤ 6).', output: 'Ходы по одному в строке и строка moves: M.',
+    check: 'exact',
+    tests: ['1', '2', '3', '4', '6'],
+    hints: ['Чтобы перенести n дисков: перенести n−1 на вспомогательный стержень, переложить диск n, перенести n−1 сверху на него.', 'hanoi(n - 1, from, via, to); printf(...); hanoi(n - 1, via, to, from);', 'Счётчик ходов удобно хранить во внешней переменной.'],
+    solution: `#include <stdio.h>
+
+int moves = 0;
+
+void hanoi(int n, int from, int to, int via) {
+    if (n == 0)
+        return;
+    hanoi(n - 1, from, via, to);
+    printf("disk %d: %d -> %d\\n", n, from, to);
+    moves++;
+    hanoi(n - 1, via, to, from);
+}
+
+int main(void) {
+    int n;
+    scanf("%d", &n);
+    hanoi(n, 1, 3, 2);
+    printf("moves: %d\\n", moves);
     return 0;
 }
 `,

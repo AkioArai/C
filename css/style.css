@@ -2223,3 +2223,16 @@ body[data-view="lab"] .cmdk { flex: 0 1 300px; }
 .lab.f-explain .op-texts .op-x:nth-child(n+2) { font-size: 13.5px; }
 .lab.f-explain .op-texts { padding-top: 12px; }
 .lab.f-explain .p-universe:has(.oppanel[hidden])::after { content: 'Нажмите F10 — и здесь появится подробный разбор каждой выполненной строки: что она сделала, откуда взялось значение и почему.'; position: absolute; left: 24px; right: 24px; top: 80px; color: var(--muted); font-size: 14px; line-height: 1.6; max-width: 460px; }
+
+/* ——— командная строка терминала ——— */
+.term-cmd { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line); background: var(--bg2); flex: none; }
+.term-cmd[hidden] { display: none; }
+.term-cmd .tc-prompt { color: var(--accent); font: 600 var(--t-fs, 14px) var(--mono); }
+.term-cmd input { flex: 1; min-width: 0; height: calc(var(--ctl-h) - 2px); border: 0; background: transparent; color: var(--text); padding: 0; font: var(--t-fs, 14px) var(--mono); outline: none; }
+.term-cmd input::placeholder { color: var(--faint, var(--muted)); }
+.term-cmd:focus-within { background: var(--bg); box-shadow: inset 2px 0 0 var(--accent); }
+.term-cmd .tc-ghost { position: absolute; left: calc(12px + 1ch + 8px + var(--gx, 0ch)); top: 50%; transform: translateY(-50%); color: var(--muted); opacity: .6; font: var(--t-fs, 14px) var(--mono); pointer-events: none; white-space: pre; }
+.term .tc-help { border-collapse: collapse; margin: 2px 0 4px; }
+.term .tc-help td, .term .tc-help th { padding: 1px 14px 1px 0; vertical-align: top; text-align: left; font-weight: 400; }
+.term .tc-help th { color: var(--muted); }
+.term .tc-opt { color: var(--accent); }

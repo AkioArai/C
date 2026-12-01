@@ -23,7 +23,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // ——— защита от «смеси версий»: страница и код должны быть из одного обновления ———
-export const APP_VERSION = '18';
+export const APP_VERSION = '19';
 {
   const pageVer = document.querySelector('meta[name="app-version"]')?.content;
   if (pageVer !== APP_VERSION && !sessionStorage.getItem('cu.verfix')) {
@@ -194,6 +194,7 @@ function commands() {
     C('Загрузить файлы с компьютера', () => L().ws.upload(), '', 'upload импорт открыть'),
     C('Показать / скрыть проводник', () => L().toggleSide(), 'Ctrl+B', 'explorer sidebar боковая'),
     C('Показать / скрыть терминал', () => L().togglePane('panel'), 'Ctrl+J', 'terminal console консоль панель логи объяснения'),
+    C('Командная строка терминала', () => { L().togglePane('panel', true); L().console.focusCmd(); }, 'Ctrl+`', 'command line shell bash gdb команда run step print bt trace'),
     C('Показать / скрыть поле памяти', () => L().togglePane('uni'), 'Ctrl+Shift+M', 'universe визуализация вселенная'),
     C('Показать / скрыть объяснение строки', () => L().togglePane('op'), '', 'операция op объяснение разбор'),
     ...THEME_ORDER.map(n => C(`Тема: ${THEMES[n].name}`, () => cycleTheme(n), '', 'theme цвет оформление')),

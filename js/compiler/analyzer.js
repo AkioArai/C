@@ -1,4 +1,5 @@
 // Семантический анализ: проверка имён, типов, форматов printf/scanf и типичных ошибок новичков.
+import { checkSideEffects } from './sidefx.js';
 import { makeDiag, suggest } from './diagnostics.js';
 import { HEADERS, FUNC_HEADER, CONST_HEADER } from './stdlib.js';
 import { T, ptr, isInt, isFloat, isArith, isPtr, isPointer, isRecord, commonType, promote, typeName } from './types.js';
@@ -469,7 +470,7 @@ export function analyze(prog, pp, src) {
       if (!f.unspecified) checkArgs(e, f.ftype, name, scope);
       if (f.line > e.line && !prog.funcs.some(x => x.name === name && x.type === 'FuncDecl' && x.line < e.line) && f.type === 'FuncDef')
         add('warning', `функция «${name}» вызвана до своего объявления`, e,
-          `Опишите функцию выше main или добавьте прототип в начале: ${typeName(f.ret)} ${f.name}(${f.params.map(p => typeName(p.type)).join(', ') || 'void'});`);
+          `Опишите функцию выше main или добавьте прототип в начале: ${typeName(f.ret)} ${f.name}(${f.params.map(p => typeName(p.type)).join(', ') || 'void'});`, 'no-proto');
     } else if (h) {
       if (!included.has(h)) {
         add('error', `неявное объявление функции «${name}»`, e.calleeNode || e,
@@ -768,5 +769,6 @@ export function analyze(prog, pp, src) {
     if (!used) add('note', `библиотека <${inc.name}> подключена, но не используется`, { line: inc.line, col: inc.col, len: 9 + inc.name.length }, 'Лишние #include не мешают, но их можно убрать.');
   }
 
+  checkSideEffects(prog, add, srcOf);
   return diags;
 }

@@ -55,6 +55,10 @@ export class Scene {
     this.bpHit = null;
     this.crashed = null;                // импульсы по стрелкам указателей (*p = …)
     this.swap = null;                // последний обнаруженный обмен значений
+    this.recFuncs = new Set();       // функции, которые вызывали сами себя
+    this.recTrace = new Map();       // func -> строки таблицы трассировки рекурсии
+    this.recMove = null;             // последний шаг рекурсии: спуск или возврат
+    this.globalLinks = [];           // «функция меняет внешнюю переменную»
     this.lastScalarW = null;
     this.headers = [];
     this.defines = [];
@@ -153,6 +157,16 @@ export class Scene {
         this.frames.set(fr.id, fr);
         this.frameOrder.push(fr.id);
         this.frameStack.push(fr.id);
+        // уровень рекурсии: сколько кадров этой функции сейчас в стеке
+        fr.recLevel = this.frameStack.filter(id => this.frames.get(id)?.func === fr.func).length;
+        if (fr.func !== 'main') {
+          if (fr.recLevel >= 2) this.recFuncs.add(fr.func);
+          let tr = this.recTrace.get(fr.func);
+          if (!tr || fr.recLevel === 1) { tr = { rows: [], func: fr.func }; this.recTrace.set(fr.func, tr); }
+          tr.rows.push({ frameId: fr.id, level: fr.recLevel, args: (ev.args || []).map(x => x.name + '=' + shortVal(x.display)).join(', '), ret: null, at: now });
+          if (tr.rows.length > 60) tr.rows.splice(0, tr.rows.length - 60);
+          if (fr.recLevel >= 2) this.recMove = { func: fr.func, dir: 'down', at: now, level: fr.recLevel };
+        }
         if (caller && fr.func !== 'main') {
           const label = `${fr.func}(${(ev.args || []).map(x => shortVal(x.display)).join(', ')})`;
           this.anim({ type: 'beam', from: { frameLine: caller }, to: { frame: fr.id }, color: '#b08cff', dur, label, delay: 60 });
@@ -166,6 +180,10 @@ export class Scene {
         if (fr) {
           fr.ret = ev.ret;
           fr.ended = true;
+          const tr = this.recTrace.get(fr.func);
+          const row = tr?.rows.find(r => r.frameId === fr.id);
+          if (row) { row.ret = ev.ret ?? 'завершилась'; row.retAt = now; }
+          if (this.recFuncs.has(fr.func) && fr.recLevel >= 2) this.recMove = { func: fr.func, dir: 'up', at: now, level: fr.recLevel };
           if (fr.func !== 'main') {
             fr.dying = now + dur * 1.2;
             fr.closeAt = now;
@@ -272,6 +290,14 @@ export class Scene {
           } else o.ui.rollAt = 0;
         }
         this.lastWriteId = ev.objId;
+        // внешнюю переменную меняет функция: связь от рамки функции к карточке
+        if (o.frameId === 'global') {
+          const cf = this.frames.get(this.current);
+          if (cf && cf.func !== 'main') {
+            this.globalLinks.push({ frameId: cf.id, func: cf.func, objId: o.id, name: o.name, at: now });
+            if (this.globalLinks.length > 6) this.globalLinks.shift();
+          }
+        }
         o.ui.flash = now;
         o.ui.flashCell = ev.cell;
         o.ui.history.push({ line: ev.line, path: ev.path, display: ev.display ?? '…', how: ev.via });

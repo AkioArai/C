@@ -519,6 +519,13 @@ export class Interpreter {
     } catch (e) {
       if (e instanceof ReturnSig) ret = e.value;
       else if (e instanceof GotoSig) throw new RuntimeError(`метка «${e.label}» не найдена в функции ${f.name}`, e.node);
+      else if (e instanceof RangeError) {
+        // стек JS кончился раньше, чем стек программы: сообщаем как о переполнении стека в C
+        const depth = this.frames.length;
+        this.frames.pop();
+        throw new RuntimeError(`переполнение стека: слишком глубокая рекурсия (${depth} вложенных вызовов)`, callNode,
+          'Проверьте условие останова: рекурсивный вызов должен выполняться по условию, которое на каком-то уровне станет ложным. В песочнице глубина рекурсии ограничена несколькими сотнями вызовов.', 'stack');
+      }
       else { this.frames.pop(); throw e; }
     }
     if (ret && f.ret.k !== 'void') ret = isRecord(f.ret) ? { t: f.ret, bytes: ret.bytes } : { t: f.ret, v: convert(ret.v, f.ret) };

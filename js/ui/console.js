@@ -18,6 +18,8 @@ const ICON = {
 const TERM_KEYS = { logsFs: 'logs.fs' };
 const tkey = (k) => TERM_KEYS[k] || 'term.' + k;
 
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 export class ConsolePanel {
   constructor(root, opts = {}) {
     this.root = root;
@@ -46,6 +48,11 @@ export class ConsolePanel {
             <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="введите значение(я) и нажмите Enter · ↑ — прошлый ввод" enterkeyhint="send">
             <button type="submit" class="btn small">Отправить</button>
             <button type="button" class="btn small ghost" data-eof title="Сообщить программе, что ввод закончен (Ctrl+D)">EOF</button>
+          </form>
+          <form class="term-cmd" data-cmd autocomplete="off">
+            <span class="tc-prompt">$</span>
+            <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="команда: run, step, p x, bt, trace, help · Tab — дополнить" aria-label="Командная строка">
+            <span class="tc-ghost" aria-hidden="true"></span>
           </form>
         </section>
         <section class="con-pane" data-pane="logs">
@@ -127,6 +134,56 @@ export class ConsolePanel {
       }
       if (e.key === 'Escape') { this.inputEl.value = ''; this.histPos = -1; }
     });
+    // командная строка: работает, когда программа не ждёт ввода
+    this.cmdForm = root.querySelector('[data-cmd]');
+    this.cmdEl = this.cmdForm.querySelector('input');
+    this.cmdGhost = this.cmdForm.querySelector('.tc-ghost');
+    try { this.cmdHist = JSON.parse(localStorage.getItem('cuniverse.term.cmdhist') || '[]'); } catch { this.cmdHist = []; }
+    this.cmdPos = -1;
+    this.cmdForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = this.cmdEl.value.trim();
+      this.cmdEl.value = '';
+      this.updateGhost();
+      this.cmdPos = -1;
+      if (!v) return;
+      if (this.cmdHist[this.cmdHist.length - 1] !== v) {
+        this.cmdHist.push(v);
+        this.cmdHist = this.cmdHist.slice(-80);
+        try { localStorage.setItem('cuniverse.term.cmdhist', JSON.stringify(this.cmdHist)); } catch { /* приватный режим */ }
+      }
+      this.line(`<span class="prompt">$</span> ${escHtml(v)}`, 'cmd');
+      this.opts.onCommand?.(v);
+    });
+    this.cmdEl.addEventListener('input', () => { this.cmdPos = -1; this.updateGhost(); });
+    this.cmdEl.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (!this.cmdHist.length) return;
+        e.preventDefault();
+        if (this.cmdPos < 0) this.cmdDraft = this.cmdEl.value;
+        this.cmdPos = Math.max(-1, Math.min(this.cmdHist.length - 1, this.cmdPos + (e.key === 'ArrowUp' ? 1 : -1)));
+        this.cmdEl.value = this.cmdPos < 0 ? (this.cmdDraft || '') : this.cmdHist[this.cmdHist.length - 1 - this.cmdPos];
+        const n = this.cmdEl.value.length; this.cmdEl.setSelectionRange(n, n);
+        this.updateGhost();
+      } else if (e.key === 'Tab' || (e.key === 'ArrowRight' && this.cmdEl.selectionStart === this.cmdEl.value.length && this.ghostText)) {
+        if (!this.ghostText && e.key === 'Tab') {
+          // несколько вариантов — показать их списком, как bash
+          const opts = this.completions(this.cmdEl.value);
+          if (opts.length > 1) { e.preventDefault(); this.line(opts.map(o => `<span class="tc-opt">${escHtml(o)}</span>`).join('  '), 'muted'); }
+          return;
+        }
+        if (!this.ghostText) return;
+        e.preventDefault();
+        this.cmdEl.value += this.ghostText;
+        this.updateGhost();
+      } else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); this.clear(); }
+      else if (e.key === 'Escape') { this.cmdEl.value = ''; this.updateGhost(); }
+    });
+    this.term.addEventListener('mouseup', () => {
+      // щелчок по терминалу (без выделения текста) ставит курсор в командную строку
+      if (!this.inputForm.hidden || String(getSelection())) return;
+      this.cmdEl.focus({ preventScroll: true });
+    });
     const jump = (e) => {
       const el = e.target.closest('[data-line],[data-ent]');
       if (!el) return;
@@ -138,6 +195,23 @@ export class ConsolePanel {
     this.probEl.addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (b) { e.stopPropagation(); this.opts.onFix?.(this.probDiags?.[+b.dataset.fix]); return; } jump(e); });
     this.term.addEventListener('click', (e) => { if (e.target.closest('[data-line]')) jump(e); });
   }
+
+  /** Варианты дополнения для начала команды. */
+  completions(v) {
+    const list = this.opts.commandNames?.(v) || [];
+    return list.filter(c => c.startsWith(v) && c !== v);
+  }
+  updateGhost() {
+    const v = this.cmdEl.value;
+    const opts = v ? this.completions(v) : [];
+    // общий префикс всех вариантов — его можно дописать Tab
+    let pre = opts[0] || '';
+    for (const o of opts) while (!o.startsWith(pre)) pre = pre.slice(0, -1);
+    this.ghostText = pre.length > v.length ? pre.slice(v.length) : '';
+    this.cmdGhost.textContent = this.ghostText;
+    this.cmdGhost.style.setProperty('--gx', v.length + 'ch');
+  }
+  focusCmd() { if (this.inputForm.hidden) { this.show('term'); this.cmdEl.focus(); } else this.inputEl.focus(); }
 
   show(tab) {
     this.root.querySelectorAll('.con-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -228,6 +302,7 @@ export class ConsolePanel {
   }
   askInput(on, hint) {
     this.inputForm.hidden = !on;
+    this.cmdForm.hidden = on;
     if (on) this.inputEl.placeholder = hint ? `${hint} — и Enter` : 'введите значение(я) и нажмите Enter';
     this.root.classList.toggle('waiting', on);
     if (on) { if (this.tab !== 'term') this.show('term'); setTimeout(() => this.inputEl.focus(), 30); }

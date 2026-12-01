@@ -81,7 +81,7 @@ export class Renderer {
     const L = this.scene.L || this.scene.layout((s) => s.length * 7);
     const x1 = (L.heap || L.files) ? G.sideX + G.sideW : G.colW;
     const y1 = Math.max(L.totalH || 300, L.sideH || 0, 300);
-    const t = this.frameRect(0, 0, x1, y1, 1.1);
+    const t = this.frameRect(this.scene.recFuncs?.size ? -90 : 0, 0, x1, y1, 1.1);
     if (instant) Object.assign(this.cam, t); else this.target = t;
   }
 
@@ -92,7 +92,8 @@ export class Renderer {
     const id = this.scene.focus;
     const box = id && L.frames.get(id);
     const vh = Math.max(80, this.H - this.insets.top - this.insets.bottom);
-    const zoom = clamp((this.W - this.insets.right) / (G.colW + 30), 0.2, 1.25);
+    const lm = this.scene.recFuncs?.size ? 60 : 0; // место слева для лестницы рекурсии
+    const zoom = clamp((this.W - this.insets.right) / (G.colW + 30 + lm), 0.2, 1.25);
     if (!box) return this.frameRect(0, 0, G.colW, Math.max(L.totalH, 260), 1.1);
     const want = vh / zoom;
     let y0, y1;
@@ -121,7 +122,7 @@ export class Renderer {
     const cy = (y0 + y1) / 2 + ((this.insets.bottom - this.insets.top) / 2) / zoom;
     const z = Math.min(zoom, vh / (y1 - y0 + 20));
     const zz = clamp(z, 0.2, 1.25);
-    return { x: G.colW / 2 + (this.insets.right / 2) / zz, y: cy, zoom: zz };
+    return { x: G.colW / 2 - lm / 2 + (this.insets.right / 2) / zz, y: cy, zoom: zz };
   }
 
   focusRect(r, zoom) {
@@ -271,17 +272,21 @@ export class Renderer {
     if (L.globals) this.drawPanel(L.globals, 'глобальные переменные', 'видны во всех функциях, живут всю программу');
     for (const b of L.frames.values()) this.drawFrame(b);
     this.drawCallChain(L);
+    this.drawRecLadder(L);
     if (L.heap) this.drawPanel(L.heap, 'куча (heap)', 'память из malloc — живёт до free');
     if (L.files) this.drawFiles(L.files);
     for (const c of L.cards.values()) this.drawCard(c);
     this.drawPointers(L);
     this.drawSwap(L);
+    this.drawGlobalLinks(L);
     for (const a of this.scene.anims) this.drawAnim(a, L);
     ctx.restore();
+    // поверх поля, в углу экрана: таблица трассировки рекурсии — видна, куда бы ни смотрела камера
+    this.drawRecHud();
   }
 
   // ——— текст ———
-  px(n) { return n / this.cam.zoom; }
+  px(n) { return this.hud ? n : n / this.cam.zoom; }
   font(size, weight = 400, mono = true) { this.ctx.font = `${weight} ${size}px ${mono ? MONO : SANS}`; }
   fit(str, maxW) {
     str = String(str ?? '');
@@ -485,6 +490,16 @@ export class Renderer {
     const sub = fr.ended ? (fr.ret != null ? `вернула ${fr.ret}` : 'завершилась') : active ? `выполняется · строка ${fr.curLine}` : `ждёт возврата из вызова (строка ${fr.curLine})`;
     this.text(sub, b.x + b.w - 14, b.y + 20, { size: 11, color: fr.ended ? C.green : active ? C.accent2 : C.muted, align: 'right', mono: false });
     if (fr.callLine && fr.func !== 'main') this.text(`вызвана в строке ${fr.callLine}`, b.x + 14, b.y + 36, { size: 9.5, color: C.faint, mono: false });
+    // рекурсия: у каждого кадра рекурсивной функции — номер уровня
+    if (fr.recLevel && sc.recFuncs.has(fr.func)) {
+      this.font(9.5, 400, false);
+      const lx = b.x + 14 + (fr.callLine ? this.ctx.measureText(`вызвана в строке ${fr.callLine}`).width + 10 : 0);
+      const label = `рекурсия · уровень ${fr.recLevel}`;
+      this.font(9.5, 700);
+      const tw = this.ctx.measureText(label).width + 12;
+      this.rect(lx, b.y + 29, tw, 14, { fill: active ? C.accent2 : alpha(C.accent2, 0.18) });
+      this.text(label, lx + 6, b.y + 36, { size: 9.5, weight: 700, color: active ? C.bg : C.accent2 });
+    }
     // глубина вызова: столько квадратиков, сколько функций сейчас в стеке до этой включительно
     const depth = sc.frameStack.indexOf(fr.id);
     if (depth >= 0 && settings.get('run.anims') !== false) {
@@ -508,6 +523,134 @@ export class Renderer {
     this.drawJump(b);
     this.drawRetStamp(b);
     ctx.restore();
+  }
+
+  /** Лестница рекурсии: слева от кадров одной рекурсивной функции — ступени уровней,
+   *  по ним бежит импульс вниз (спуск, янтарный) или вверх (возврат, зелёный). */
+  drawRecLadder(L) {
+    const sc = this.scene;
+    if (!sc.recFuncs.size || settings.get('run.anims') === false) return;
+    const ctx = this.ctx;
+    for (const f of sc.recFuncs) {
+      const boxes = [...L.frames.values()].filter(b => b.fr.func === f && b.fr.recLevel && !(b.fr.dying && this.t > b.fr.dying));
+      if (boxes.length < 2) continue;
+      boxes.sort((a, b) => a.y - b.y);
+      const x = boxes[0].x - 22, y0 = boxes[0].y + 20, y1 = boxes[boxes.length - 1].y + 20;
+      ctx.save();
+      ctx.strokeStyle = alpha(C.accent2, 0.45); ctx.lineWidth = this.px(1.5);
+      ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+      for (const b of boxes) {
+        const y = b.y + 20, act = sc.current === b.fr.id;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(b.x, y); ctx.stroke();
+        this.rect(x - 9, y - 9, 18, 18, { fill: act ? C.accent2 : C.panel, stroke: C.accent2 });
+        this.text(String(b.fr.recLevel), x, y, { size: 10, weight: 700, color: act ? C.bg : C.accent2, align: 'center' });
+      }
+      const mv = sc.recMove;
+      const a = mv && mv.func === f ? this.t - mv.at : -1;
+      if (a >= 0 && a < 1100) {
+        const k = ease(clamp(a / 900, 0, 1)), down = mv.dir === 'down';
+        const col = down ? C.accent2 : C.green;
+        const yy = down ? y0 + (y1 - y0) * k : y1 - (y1 - y0) * k;
+        ctx.globalAlpha *= a > 800 ? 1 - (a - 800) / 300 : 1;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        if (down) { ctx.moveTo(x - 7, yy - 6); ctx.lineTo(x + 7, yy - 6); ctx.lineTo(x, yy + 4); }
+        else { ctx.moveTo(x - 7, yy + 6); ctx.lineTo(x + 7, yy + 6); ctx.lineTo(x, yy - 4); }
+        ctx.fill();
+        this.text(down ? 'спуск' : 'возврат', x - 12, yy, { size: 9.5, weight: 700, color: col, align: 'right', mono: false });
+      }
+      ctx.restore();
+    }
+  }
+
+  /** Таблица трассировки рекурсии в углу экрана: строка уровня появляется на спуске,
+   *  графа «возврат» заполняется при выходе. Видна, пока рекурсивная функция в работе. */
+  drawRecHud() {
+    const sc = this.scene;
+    if (!sc.recFuncs.size || this.W < 640) return;
+    const f = [...sc.recFuncs].reverse().find(fn => sc.frameStack.some(id => sc.frames.get(id)?.func === fn)) || [...sc.recFuncs].pop();
+    const tr = sc.recTrace.get(f);
+    if (!tr || !tr.rows.length) return;
+    const n = Math.min(tr.rows.length, 8);
+    const w = Math.min(340, this.W * 0.42), h = 40 + 22 + n * 20 + (tr.rows.length > n ? 16 : 0) + 8;
+    const x = this.W - this.insets.right - w - 12, y = Math.max(this.insets.top + 12, this.H - this.insets.bottom - h - 12);
+    this.hud = true;
+    this.drawRecTrace({ x, y, w, h, tr, n });
+    this.hud = false;
+  }
+
+  drawRecTrace(r) {
+    const { tr } = r;
+    const anim = settings.get('run.anims') !== false;
+    this.ctx.save();
+    this.ctx.globalAlpha = 0.96;
+    this.rect(r.x, r.y, r.w, r.h, { fill: C.panel, stroke: alpha(C.accent2, 0.6) });
+    this.text(`трассировка: ${tr.func}`, r.x + 12, r.y + 18, { size: 12.5, weight: 600, color: C.text, maxW: r.w - 90 });
+    this.text('рекурсия', r.x + r.w - 12, r.y + 18, { size: 10, color: C.accent2, align: 'right', mono: false });
+    const cx = [r.x + 12, r.x + 62, r.x + r.w * 0.62], hy = r.y + 42;
+    this.text('уровень', cx[0], hy, { size: 9.5, color: C.muted, mono: false });
+    this.text('спуск', cx[1], hy, { size: 9.5, color: C.muted, mono: false });
+    this.text('возврат', cx[2], hy, { size: 9.5, color: C.muted, mono: false });
+    this.ctx.fillStyle = C.line; this.ctx.fillRect(r.x + 8, hy + 10, r.w - 16, 1);
+    const rows = tr.rows.slice(-r.n);
+    if (tr.rows.length > r.n) this.text(`… ещё ${tr.rows.length - r.n} выше`, r.x + 12, r.y + r.h - 12, { size: 9.5, color: C.faint, mono: false });
+    rows.forEach((row, i) => {
+      const y = hy + 22 + i * 20;
+      const born = anim ? this.t - row.at : 1e9;
+      const k = ease(clamp(born / 350, 0, 1));
+      this.ctx.save(); this.ctx.globalAlpha *= k;
+      const cur = this.scene.current === row.frameId;
+      if (cur) { this.ctx.fillStyle = alpha(C.accent2, 0.14); this.ctx.fillRect(r.x + 6, y - 10, r.w - 12, 20); }
+      const ind = Math.min(row.level - 1, 4) * 6;
+      this.text(String(row.level), cx[0] + ind, y, { size: 11, weight: 700, color: C.accent2 });
+      this.text('↓ ' + row.args, cx[1] + (1 - k) * 20, y, { size: 11, color: C.text2, maxW: cx[2] - cx[1] - 8 });
+      if (row.ret != null) {
+        const ra = anim ? this.t - row.retAt : 1e9;
+        if (ra < 900) { this.ctx.fillStyle = alpha(C.green, 0.25 * (1 - ra / 900)); this.ctx.fillRect(cx[2] - 6, y - 10, r.x + r.w - cx[2], 20); }
+        this.text('↑ ' + shortVal(row.ret), cx[2], y, { size: 11, weight: 600, color: C.green, maxW: r.x + r.w - cx[2] - 10 });
+      } else this.text('ждёт…', cx[2], y, { size: 10, color: C.faint, mono: false });
+      this.ctx.restore();
+    });
+    this.ctx.restore();
+  }
+
+  /** Функция меняет внешнюю переменную: пунктир от рамки функции к карточке с подписью. */
+  drawGlobalLinks(L) {
+    if (settings.get('run.anims') === false) return;
+    const ctx = this.ctx;
+    for (const g of this.scene.globalLinks) {
+      const a = this.t - g.at;
+      if (a < 0 || a > 2400) continue;
+      const b = L.frames.get(g.frameId), c = L.cards.get(g.objId);
+      if (!b || !c) continue;
+      const k = ease(clamp(a / 500, 0, 1)), fade = a > 1800 ? 1 - (a - 1800) / 600 : 1;
+      const x0 = b.x + b.w - 40, y0 = b.y, x1 = c.x + c.w / 2, y1 = c.y + c.h;
+      const ym = y0 - (y0 - y1) * 0.5;
+      ctx.save(); ctx.globalAlpha *= fade;
+      ctx.strokeStyle = C.accent2; ctx.lineWidth = this.px(1.6);
+      ctx.setLineDash([this.px(5), this.px(4)]); ctx.lineDashOffset = this.t / 30 / this.cam.zoom;
+      // ортогональная линия: вверх от рамки, по горизонтали, вверх к карточке
+      const pts = [[x0, y0], [x0, ym], [x1, ym], [x1, y1]];
+      const total = Math.abs(y0 - ym) + Math.abs(x1 - x0) + Math.abs(ym - y1);
+      let left = total * k;
+      ctx.beginPath(); ctx.moveTo(x0, y0);
+      for (let i = 1; i < pts.length && left > 0; i++) {
+        const [px, py] = pts[i - 1], [qx, qy] = pts[i];
+        const len = Math.abs(qx - px) + Math.abs(qy - py), t = Math.min(1, left / (len || 1));
+        ctx.lineTo(px + (qx - px) * t, py + (qy - py) * t);
+        left -= len;
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      if (k >= 1) {
+        const label = `${g.func} меняет ${g.name}`;
+        this.font(10.5, 700);
+        const tw = ctx.measureText(label).width + 14;
+        const lx = Math.min(x0, x1) + Math.abs(x1 - x0) / 2 - tw / 2;
+        this.rect(lx, ym - 9, tw, 18, { fill: C.accent2 });
+        this.text(label, lx + 7, ym, { size: 10.5, weight: 700, color: C.bg });
+      }
+      ctx.restore();
+    }
   }
 
   /** Возврат из функции: в строке вызова выезжает метка «↩ значение» — сюда пришёл результат. */
