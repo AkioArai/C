@@ -57,6 +57,10 @@ const SNIPPETS = [
   ['bis', 'while (${1:b} - ${2:a} > ${3:1e-8}) {\n\t${4:c} = (${2:a} + ${1:b}) / 2;\n\tif (f(${2:a}) * f(${4:c}) <= 0)\n\t\t${1:b} = ${4:c};\n\telse\n\t\t${2:a} = ${4:c};\n}$0', 'метод деления пополам'],
   ['kahan', 'fcor = ${1:f} - cor;\nScor = S + fcor;\ncor = (Scor - S) - fcor;\nS = Scor;$0', 'шаг суммирования Кохена'],
   ['ptr', 'for (${1:int} *p = ${2:a}; p < ${2:a} + ${3:n}; p++) {\n\t$0\n}', 'обход массива указателем'],
+  ['rec', '${2:long} ${1:f}(int ${3:n}) {\n\tif (${3:n} <= ${4:1})\t\t/* условие останова */\n\t\treturn ${5:1};\n\treturn ${3:n} * ${1:f}(${3:n} - 1);\t/* рекурсивный вызов */\n}$0', 'рекурсивная функция с условием останова'],
+  ['rect', '${2:long} ${1:f}(int ${3:n}, int level) {\n\t${2:long} r;\n\tprintf("level %d: descent ${3:n}=%d\\n", level, ${3:n});\n\tif (${3:n} <= 1)\n\t\tr = 1;\n\telse\n\t\tr = ${3:n} * ${1:f}(${3:n} - 1, level + 1);\n\tprintf("level %d: return %ld\\n", level, r);\n\treturn r;\n}$0', 'рекурсия с таблицей трассировки'],
+  ['fnp', 'void ${1:f}(${2:int} *${3:p}) {\n\t*${3:p} = $0;\n}', 'функция, которая меняет переменную по адресу'],
+  ['errf', 'int ${1:f}(${2:int x}, ${3:int} *res) {\n\tif (${4:ошибка})\n\t\treturn 1;\t/* код ошибки */\n\t*res = $0;\n\treturn 0;\n}', 'функция: код ошибки + результат по адресу'],
 ];
 
 const FORMATS = [
@@ -319,8 +323,12 @@ export function expandSnippet(body, indent, tab = '    ') {
   }
   out += text.slice(last);
   stops.sort((a, b) => (a.n === 0 ? 1e9 : a.n) - (b.n === 0 ? 1e9 : b.n));
-  // одинаковые номера: берём первое вхождение
+  // одинаковые номера: первое вхождение — поле, остальные — его «зеркала» (меняются вместе с ним)
   const uniq = [];
-  for (const s of stops) if (!uniq.some(u => u.n === s.n)) uniq.push(s);
+  for (const s of stops) {
+    const u = uniq.find(x => x.n === s.n);
+    if (u && s.n !== 0) (u.mirrors ||= []).push({ start: s.start, end: s.end });
+    else if (!u) uniq.push(s);
+  }
   return { text: out, stops: uniq };
 }

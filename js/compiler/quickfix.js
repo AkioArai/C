@@ -120,6 +120,24 @@ export function fixFor(source, d) {
     if (i >= 0) return one('заменить void на int', i + 1, 4, 'int');
   }
 
+  // ——— функция вызвана раньше, чем определена: прототип в начало файла ———
+  if (d.code === 'no-proto') {
+    const name = (msg.match(/функция «(\w+)»/) || [])[1];
+    const re = new RegExp('^\\s*((?:static\\s+)?[A-Za-z_][\\w\\s\\*]*?\\b' + name + '\\s*\\([^)]*\\))\\s*(?:\\{.*|/[*/].*)?$');
+    const defLine = lines.findIndex(l => re.test(l) && (/\{/.test(l) || !/;\s*$/.test(l)));
+    let proto = defLine >= 0 ? lines[defLine].match(re)[1].replace(/\s+/g, ' ').trim() + ';' : (hint.match(/в начале: (.+;)/) || [])[1];
+    if (proto) {
+      let after = 0;
+      lines.forEach((l, i) => { if (/^\s*#\s*(include|define)/.test(l) && i < (defLine < 0 ? lines.length : defLine)) after = i + 1; });
+      // уже вставленные прототипы держим вместе: ищем последний прототип сразу после #include
+      let k = after;
+      while (k < lines.length && (/^\s*$/.test(lines[k]) || /^[A-Za-z_][\w\s\*]*\([^)]*\)\s*;/.test(lines[k]))) { if (/;/.test(lines[k])) after = k + 1; k++; }
+      return after
+        ? one(`добавить прототип ${name}`, lines[after - 1].length + 1, 0, (/;\s*$/.test(lines[after - 1]) && !/^\s*#/.test(lines[after - 1]) ? '\n' : '\n\n') + proto, after)
+        : one(`добавить прототип ${name}`, 1, 0, proto + '\n\n', 1);
+    }
+  }
+
   // ——— вещественные числа ———
   if (d.code === 'float-eq') {
     const seg = src.slice(d.col - 1, d.col - 1 + d.len);
@@ -189,4 +207,4 @@ export function fixAll(source, compile, onlyErrors = true, limit = 25) {
   return { source, applied };
 }
 // предупреждения, которые почти наверняка ошибка новичка — их «Исправить всё» тоже чинит
-const FIX_WARN = new Set(['scanf-noaddr', 'assign-cond', 'empty-body', 'printf-type', 'scanf-type']);
+const FIX_WARN = new Set(['no-proto', 'scanf-noaddr', 'assign-cond', 'empty-body', 'printf-type', 'scanf-type']);

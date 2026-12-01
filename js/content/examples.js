@@ -539,6 +539,114 @@ int main(void) {
 `,
   },
   {
+    id: 'pp-extern', group: 'Тема 9. Передача параметров', title: 'Внешние переменные и две функции',
+    code: `#include <stdio.h>
+
+int a;          /* внешняя переменная: видна всем функциям */
+double x;
+
+void func1(int n) {
+    a += n;     /* меняет внешнюю a */
+}
+
+double func2(void) {
+    return a * x;
+}
+
+int main(void) {
+    a = 2;
+    func1(3);
+    x = 1.25;
+    x = func2();
+    printf("a=%d x=%.2f\\n", a, x);
+    return 0;
+}
+`,
+  },
+  {
+    id: 'pp-side', group: 'Тема 9. Передача параметров', title: 'Побочный эффект: порядок вызова',
+    code: `#include <stdio.h>
+
+int a;
+
+int func1(void) {
+    a = 2;
+    return 0;
+}
+
+int func2(void) {
+    return a % 2;
+}
+
+int main(void) {
+    int s, s1, s2;
+    a = 1;
+    s = func1() + func2();   /* порядок вызова не определён! */
+    printf("Sum = %d\\n", s);
+
+    a = 1;                   /* правильно: порядок задан явно */
+    s1 = func1();
+    s2 = func2();
+    printf("Sum = %d\\n", s1 + s2);
+    return 0;
+}
+`,
+  },
+  {
+    id: 'rec-fact', group: 'Тема 10. Рекурсия', title: 'Факториал: спуск и возврат',
+    code: `#include <stdio.h>
+
+long fact(int i) {
+    if (i <= 1)                 /* условие останова */
+        return 1;
+    return i * fact(i - 1);     /* рекурсивный вызов */
+}
+
+int main(void) {
+    printf("5! = %ld\\n", fact(5));
+    return 0;
+}
+`,
+  },
+  {
+    id: 'rec-forms', group: 'Тема 10. Рекурсия', title: 'Цифры числа: на спуске и на возврате',
+    code: `#include <stdio.h>
+
+void down(int n) {          /* печать на спуске: цифры наоборот */
+    printf("%d", n % 10);
+    if (n >= 10) down(n / 10);
+}
+
+void up(int n) {            /* печать на возврате: цифры по порядку */
+    if (n >= 10) up(n / 10);
+    printf("%d", n % 10);
+}
+
+int main(void) {
+    down(123); printf("\\n");
+    up(123);   printf("\\n");
+    return 0;
+}
+`,
+  },
+  {
+    id: 'rec-hanoi', group: 'Тема 10. Рекурсия', title: 'Ханойская башня из 3 дисков',
+    code: `#include <stdio.h>
+
+void hanoi(int n, int from, int to, int via) {
+    if (n == 0) return;
+    hanoi(n - 1, from, via, to);
+    printf("диск %d: %d -> %d\\n", n, from, to);
+    hanoi(n - 1, via, to, from);
+}
+
+int main(void) {
+    hanoi(3, 1, 3, 2);
+    return 0;
+}
+`,
+  },
+  {
     id: 'quad', group: 'Математика', title: 'Квадратное уравнение (math.h)',
     stdin: '1 -3 2\n',
     code: `#include <stdio.h>

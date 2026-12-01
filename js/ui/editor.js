@@ -39,7 +39,10 @@ export class Editor {
     this.sig = root.querySelector('.ed-sig');
     this.ta.addEventListener('input', (e) => { this.trackSnippet(); this.refresh(true); this.updateComplete(e.inputType); this.updateSignature(); });
     this.ta.addEventListener('blur', () => setTimeout(() => { this.hideComplete(); this.sig.hidden = true; }, 150));
-    this.ta.addEventListener('click', () => { this.hideComplete(); this.snip = null; this.updateSignature(); this.emitCursor(); });
+    this.ta.addEventListener('click', (e) => {
+      this.hideComplete(); this.snip = null; this.updateSignature(); this.emitCursor();
+      if (e.ctrlKey || e.metaKey) this.gotoDefinition();
+    });
     this.ta.addEventListener('keyup', (e) => { if (/^Arrow|Home|End|Page/.test(e.key)) { this.updateSignature(); this.emitCursor(); } });
     this.ac.addEventListener('mousedown', (e) => {
       const it = e.target.closest('[data-i]');
@@ -247,6 +250,32 @@ export class Editor {
       s.scrollTo({ top: Math.max(0, top - s.clientHeight / 3), behavior: 'smooth' });
   }
 
+  /** F12 / Ctrl+щелчок: перейти к определению функции или к объявлению переменной под курсором. */
+  gotoDefinition() {
+    const v = this.ta.value, p = this.ta.selectionStart;
+    let a = p, b = p;
+    while (a > 0 && /\w/.test(v[a - 1])) a--;
+    while (b < v.length && /\w/.test(v[b])) b++;
+    const name = v.slice(a, b);
+    if (!/^[A-Za-z_]\w*$/.test(name)) return false;
+    const lines = v.split('\n');
+    const here = v.slice(0, p).split('\n').length;
+    const fn = new RegExp('^\\s*(?:static\\s+)?[A-Za-z_][\\w\\s\\*]*?\\b' + name + '\\s*\\([^;]*$');
+    let line = lines.findIndex((l, i) => fn.test(l) && (/\{/.test(l) || /^\s*\{/.test(lines[i + 1] || '')));
+    if (line < 0) {
+      // переменная: ближайшее объявление выше курсора
+      const decl = new RegExp('\\b(?:int|long|short|char|float|double|unsigned|signed|struct\\s+\\w+|FILE)\\b[^;(]*?[\\s*,]' + name + '\\b(?!\\s*\\()');
+      for (let i = here - 1; i >= 0; i--) if (decl.test(lines[i])) { line = i; break; }
+    }
+    if (line < 0) { this.opts.toast?.(`Определение «${name}» не найдено`); return false; }
+    const col = lines[line].search(new RegExp('\\b' + name + '\\b')) + 1;
+    let off = 0;
+    for (let i = 0; i < line; i++) off += lines[i].length + 1;
+    this.flash(line + 1, col);
+    this.ta.setSelectionRange(off + col - 1, off + col - 1 + name.length);
+    return true;
+  }
+
   flash(line, col) {
     this.flashLine = line;
     this.renderBg();
@@ -358,7 +387,7 @@ export class Editor {
     const { text, stops } = expandSnippet(body, indent, this.tabStr);
     const start = this.ta.selectionStart;
     this.insert(text);
-    this.snip = { stops: stops.map(s => ({ ...s, start: s.start + start, end: s.end + start })), idx: -1, len: this.ta.value.length };
+    this.snip = { stops: stops.map(s => ({ ...s, start: s.start + start, end: s.end + start, mirrors: (s.mirrors || []).map(m => ({ start: m.start + start, end: m.end + start })) })), idx: -1, len: this.ta.value.length };
     this.nextStop();
   }
   nextStop(back) {
@@ -382,8 +411,26 @@ export class Editor {
     const cur = sn.stops[sn.idx];
     const p = this.ta.selectionStart;
     if (!cur || p < cur.start || p > cur.end + Math.max(0, delta)) { this.snip = null; this.renderSnipMarks(); return; }
+    const all = sn.stops.flatMap(st => [st, ...(st.mirrors || [])]);
+    const oldEnd = cur.end;
     cur.end += delta;
-    for (let k = sn.idx + 1; k < sn.stops.length; k++) { sn.stops[k].start += delta; sn.stops[k].end += delta; }
+    for (const r of all) if (r !== cur && r.start >= oldEnd) { r.start += delta; r.end += delta; }
+    // зеркала: то же имя в других местах шаблона повторяет набранное
+    if (cur.mirrors?.length) {
+      const ta = this.ta;
+      let val = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+      const txt = val.slice(cur.start, cur.end);
+      for (const m of [...cur.mirrors].sort((x, y) => y.start - x.start)) {
+        if (val.slice(m.start, m.end) === txt) continue;
+        const d = txt.length - (m.end - m.start), mEnd = m.end;
+        val = val.slice(0, m.start) + txt + val.slice(mEnd);
+        for (const r of all) if (r !== m && r.start >= mEnd) { r.start += d; r.end += d; }
+        if (a >= mEnd) a += d;
+        if (b >= mEnd) b += d;
+        m.end = m.start + txt.length;
+      }
+      if (val !== ta.value) { ta.value = val; ta.setSelectionRange(a, b); sn.len = val.length; }
+    }
     this.renderSnipMarks();
   }
   renderSnipMarks() {

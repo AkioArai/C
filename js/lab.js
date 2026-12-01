@@ -15,6 +15,7 @@ import { Workspace } from './ui/files.js';
 import { award } from './ui/xp.js';
 import { formatC } from './ui/format.js';
 import { snapshot, HistoryDialog } from './ui/history.js';
+import { runCommand, commandNames } from './ui/commands.js';
 
 /** Пять режимов фокуса: что видно на экране. Alt+1…5. */
 export const FOCUS = {
@@ -40,6 +41,7 @@ export class Lab {
 
     this.editor = new Editor(this.el('[data-editor]'), {
       onChange: () => this.onCodeChange(),
+      toast: (t) => this.ws?.toast(t),
       onCursor: (ln) => { if (ln !== this.cursorLine) { this.cursorLine = ln; if (this.lastCompile?.diagnostics.length && !this.busy()) this.renderFixBar(this.lastCompile); } },
       onRun: () => this.run('anim'),
       onBreakpoints: (bp) => { this.breakpoints = bp; },
@@ -49,6 +51,8 @@ export class Lab {
     this.stdinEl = this.el('[data-stdin]');
     this.console = new ConsolePanel(this.el('[data-console]'), {
       onInput: (v) => this.submitInput(v),
+      onCommand: (v) => runCommand(this, v),
+      commandNames: (v) => commandNames(v),
       onEOF: () => this.submitEOF(),
       onJump: (line, col) => this.editor.flash(line, col),
       onStep: (n) => { if (this.state === 'running') this.pause(); this.gotoStep(n); },
@@ -103,6 +107,8 @@ export class Lab {
     this.stdinEl.addEventListener('input', () => this.ws.edited());
     this.el('[data-tsets]')?.addEventListener('click', (e) => this.onTestSets(e));
     this.el('[data-console]').addEventListener('click', (e) => {
+      const cr = e.target.closest('[data-cmdrun]');
+      if (cr) { this.console.cmdEl.value = cr.dataset.cmdrun; this.console.cmdForm.requestSubmit(); return; }
       if (e.target.closest('[data-fixall]')) { if (this.fixEverything()) setTimeout(() => this.run('anim'), 80); return; }
       if (e.target.closest('[data-keepinput]')) { this.stdinEl.value = this.lastInput || ''; this.el('.stdin-box').open = true; this.ws.edited(); this.ws.toast('Ввод запомнен: следующие запуски пройдут без вопросов'); e.target.closest('[data-keepinput]').outerHTML = '<span class="ts-ok">✓ ввод запомнен</span>'; return; }
       const b = e.target.closest('[data-tsexp]');
@@ -391,6 +397,8 @@ export class Lab {
       else if (k === 'F10' && e.shiftKey) { e.preventDefault(); this.stepBack(); }
       else if (k === 'F10') { e.preventDefault(); this.stepOnce(); }
       else if (k === 'F8') { e.preventDefault(); this.run('instant'); }
+      else if (k === 'F12' && document.activeElement === this.editor.ta) { e.preventDefault(); this.editor.gotoDefinition(); }
+      else if (e.code === 'Backquote' && e.ctrlKey && !e.shiftKey) { e.preventDefault(); this.togglePane('panel', true); this.console.focusCmd(); }
     });
     const sp = this.el('[data-speed]');
     sp.value = this.speed;
@@ -642,9 +650,10 @@ export class Lab {
   }
 
   // ——— запуск ———
-  prepare() {
+  prepare(compileOnly = false) {
     const src = this.editor.value;
-    this.console.clear();
+    if (!this.fromCmd) this.console.clear();
+    this.fromCmd = false;
     this.console.clearLogs();
     this.inspector.hidden = true;
     this.splash.hidden = true;
@@ -670,9 +679,26 @@ export class Lab {
       return null;
     }
     this.console.line(`Компиляция успешна${warns ? ` · предупреждений: ${warns} (см. вкладку «Ошибки»)` : ''}`, 'okl');
+    if (compileOnly) { this.setState('idle'); return c; }
     this.console.line(`<span class="prompt">$</span> ./main${this.stdinEl.value.trim() ? ' &lt; input.txt' : ''}`, 'cmd');
     return c;
   }
+
+  /** Запуск из командной строки терминала: вывод прошлых команд не стирается. */
+  runFromCmd(mode) {
+    if (this.state === 'running' || this.state === 'input') { this.console.line('программа уже выполняется — stop, чтобы остановить', 'muted'); return; }
+    if (this.state === 'paused') this.stop(true);
+    this.fromCmd = true;
+    this.run(mode);
+  }
+  /** Команда gcc: только компиляция и список ошибок. */
+  compileOnly() {
+    if (this.busy()) { this.console.line('сначала остановите программу: stop', 'muted'); return; }
+    this.fromCmd = true;
+    const c = this.prepare(true);
+    if (c) this.console.line('готово: программу можно запустить командой <a class="lnk" data-cmdrun="./main">./main</a>', 'muted');
+  }
+  layoutFocus() { return settings.get('layout.focus'); }
 
   run(mode) {
     if (this.state === 'running' || this.state === 'input') return;

@@ -40,7 +40,7 @@ export class HomePage {
     const read = store.get('learn.read', {});
     const solved = store.get('practice.solved', {});
     const files = (store.get('fs.files', []) || []).slice().sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
-    const lessons = LESSONS.filter(l => l.topic !== 9 && l.topic !== 0);
+    const lessons = LESSONS.filter(l => l.topic !== 99 && l.topic !== 0);
     const nRead = lessons.filter(l => read[l.id]).length;
     const nSolved = TASKS.filter(t => solved[t.id]).length;
     const next = lessons.find(l => !read[l.id]) || lessons[lessons.length - 1];
