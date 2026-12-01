@@ -97,6 +97,7 @@ export class Interpreter {
     this.pprov = new Map();
     this.maxDepth = opts.maxDepth ?? 2500;
     this.tracing = opts.tracing ?? true;
+    this.outLog = opts.outLog ? [] : null;   // журнал вывода: какой printf и какой спецификатор что напечатал
     this.steps = 0;
     this.events = [];
     this.reads = [];
@@ -1353,6 +1354,7 @@ export class Interpreter {
   }
 
   writeOut(text, node, fn, extra = {}) {
+    if (this.outLog && this.outLog.length < 20000) this.outLog.push({ text, line: node.line, fn, fmt: extra.fmt, pieces: extra.pieces, at: this.output.length });
     this.output += text;
     this.emit({ type: 'output', fn, text, line: node.line, stream: 'stdout', sources: this.reads.slice(), ...extra });
   }
