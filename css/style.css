@@ -2433,3 +2433,58 @@ i.ws { font-style: normal; color: var(--faint); }
 .res-rules ul { margin: 6px 0; padding-left: 18px; color: var(--text2); }
 .res-rules a { display: inline-block; margin-top: 4px; color: var(--accent); text-decoration: none; }
 .res-rules b { display: block; color: var(--text); font-weight: 600; }
+
+/* ——— финал семестра: бумага, семеричная система, дерево рекурсии, тест ——— */
+.wk-badge.ex { background: var(--green); }
+.wk-paper { border: 1px solid var(--line2); border-left: 3px solid var(--text2); background: var(--panel); padding: 6px 18px 14px; }
+.wk-paper ol { padding-left: 20px; }
+.wk-consts td:first-child code, .wk-consts td:nth-child(2) code { white-space: nowrap; }
+.cmp-tip { margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--yellow); background: color-mix(in srgb, var(--yellow) 8%, transparent); color: var(--text2); }
+.vz-b7c { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+.vz-b7c label { display: flex; gap: 8px; align-items: center; font: 13px var(--mono); color: var(--text2); }
+.vz-b7c input { width: 140px; height: 30px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); padding: 0 8px; font: 13px var(--mono); }
+.vz-b7c input[type=number] { width: 70px; }
+.vz-b7t td { font-family: var(--mono); }
+.vz-b7t td b { color: var(--accent); }
+.vz-in { animation: vzIn .35s ease-out both; }
+@keyframes vzIn { from { opacity: 0; transform: translateY(-6px); background: color-mix(in srgb, var(--accent) 20%, transparent); } }
+.vz-b7d { display: flex; gap: 0; margin: 10px 0; }
+.vz-b7d i { font: 700 22px var(--mono); font-style: normal; width: 32px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line2); margin-right: -1px; color: var(--text); background: var(--panel); }
+.vz-b7w { display: flex; flex-wrap: wrap; gap: 0; margin: 6px 0 10px; }
+.vz-b7w div { display: flex; flex-direction: column; align-items: center; min-width: 78px; padding: 8px 6px; border: 1px solid var(--line2); margin-right: -1px; transition: background .25s; }
+.vz-b7w div.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.vz-b7w b { font: 700 22px var(--mono); color: var(--text); }
+.vz-b7w small { font: 11px var(--mono); color: var(--muted); }
+.vz-b7w em { font: 12px var(--mono); font-style: normal; color: var(--accent); min-height: 16px; }
+.vz-b7r { font-size: 14px; color: var(--text2); min-height: 24px; }
+.vz-b7r b { font-family: var(--mono); color: var(--text); }
+.vz-rtc { font: 12px var(--mono); color: var(--muted); margin-bottom: 6px; }
+.vz-rtw { overflow: auto; border: 1px solid var(--line); background: var(--bg); max-height: 520px; margin-bottom: 8px; }
+.vz-rtw svg { display: block; }
+.rt line { stroke: var(--line2); stroke-width: 1.5; }
+.rt rect { fill: var(--panel); stroke: var(--line2); }
+.rt text { fill: var(--text); font: 12px var(--mono); text-anchor: middle; }
+.rt text.s { fill: var(--muted); font-size: 10px; }
+.rt.leaf rect { fill: color-mix(in srgb, var(--green) 18%, var(--panel)); stroke: var(--green); }
+.rt.repeat rect { fill: color-mix(in srgb, var(--red) 14%, var(--panel)); stroke: var(--red); }
+.rt.cut rect { fill: var(--red); stroke: var(--red); }
+.rt.cut text { fill: var(--bg); }
+.rt { transition: opacity .25s; }
+.rt.pop rect { animation: rtPop .4s ease-out; }
+@keyframes rtPop { from { stroke-width: 6; } }
+.wk-testban { text-decoration: none; margin: 22px 0; }
+.wk-test h1 { font: 600 42px var(--mono); margin: 8px 0 14px; color: var(--text); }
+.wk-tq { font-size: 19px; line-height: 1.45; color: var(--text); font-weight: 500; margin: 22px 0 14px; }
+.wk-strip { position: relative; display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 14px 0 8px; height: 10px; }
+.wk-strip.big { height: 26px; margin: 10px 0 34px; }
+.wk-strip i { background: var(--panel3); transition: background .2s; }
+.wk-strip i.ok { background: var(--green); } .wk-strip i.no { background: var(--red); }
+.wk-strip i.cur { background: var(--accent); }
+.wk-strip i.pop { animation: wkPop .35s ease-out; }
+.wk-strip b { position: absolute; left: calc(var(--p) * 100%); top: -6px; bottom: -6px; width: 2px; background: var(--text); }
+.wk-strip b span { position: absolute; top: calc(100% + 4px); left: -40px; width: 120px; font: 11px var(--mono); color: var(--muted); }
+.wk-strip b.hit { background: var(--yellow); box-shadow: 0 0 0 3px color-mix(in srgb, var(--yellow) 35%, transparent); animation: wkHit .6s ease-out 2; }
+@keyframes wkHit { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--yellow) 0%, transparent); } }
+.wk-verdict { font-size: 15px; line-height: 1.6; }
+.wk-wrong { padding-left: 18px; } .wk-wrong li { margin: 10px 0; line-height: 1.5; color: var(--text2); }
+.wk-wrong a { color: var(--accent); text-decoration: none; }

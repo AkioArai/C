@@ -3,6 +3,26 @@
 // трассировка → типичные ошибки (с посимвольной сверкой) → проверь себя → проверка своего решения.
 import { WORKS, WORK_GROUPS, applyMistake, checkRules } from '../content/works.js';
 import { mountViz } from './worksviz.js';
+import { LESSONS } from '../content/lessons.js';
+
+// вопросы по теме 7 (массивы и указатели) — у неё нет уроков с мини-тестами
+const T7 = [
+  { q: 'Как объявить массив из 10 целых чисел?', opts: ['int a[10];', 'int a(10);', 'array int a = 10;'], a: 0, ex: 'Размер массива пишется в квадратных скобках.' },
+  { q: 'Какой индекс у последнего элемента массива int a[10]?', opts: ['10', '9', '1'], a: 1, ex: 'Индексы начинаются с 0, последний — 9.' },
+  { q: 'p указывает на a[0]. Что такое *(p + 3)?', opts: ['a[3]', 'адрес a[3]', 'a[0] + 3'], a: 0, ex: 'p + 3 — адрес элемента a[3], * — его значение.' },
+  { q: 'Что выведет printf("%d", a[10]) для int a[10]?', opts: ['последний элемент', 'ошибка компиляции', 'неопределённое поведение: выход за границу массива'], a: 2, ex: 'Компилятор не проверяет границы, а элемента a[10] не существует.' },
+  { q: 'Чему равно sizeof(a) / sizeof(a[0]) для double a[25]?', opts: ['25', '200', '8'], a: 0, ex: 'Размер массива в байтах, делённый на размер элемента, — число элементов.' },
+];
+
+/** Банк вопросов теста по семестру: { topic, q, opts, a, ex, from }. */
+function testBank() {
+  const bank = [];
+  for (const l of LESSONS) if (l.topic >= 1 && l.topic <= 10) for (const q of l.quiz || []) bank.push({ ...q, topic: l.topic, from: { kind: 'learn', id: l.id, title: `${l.num}. ${l.title}` } });
+  for (const q of T7) bank.push({ ...q, topic: 7, from: { kind: 'works', id: 'lr7', title: 'Тема 7. Массивы и указатели' } });
+  for (const w of WORKS) { const m = /Тема (\d+)/.exec(w.topic); if (m && +m[1] === 7) for (const q of w.quiz || []) bank.push({ ...q, topic: 7, from: { kind: 'works', id: w.id, title: w.title } }); }
+  return bank;
+}
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 import { TASKS, compareOutput } from '../content/tasks.js';
 import { compile, Interpreter, RuntimeError } from '../compiler/index.js';
 import { highlight } from '../ui/highlight.js';
@@ -11,6 +31,7 @@ import { store } from '../store.js';
 import { settings } from '../ui/settings.js';
 
 const taskOf = (w) => TASKS.find(t => t.id === w.task);
+const kindCls = (w) => (w.kind === 'ЛР' ? 'lr' : w.kind === 'СР' ? 'sr' : 'ex');
 const label = (w) => `${w.kind}-${w.num}${w.variant ? ' · ' + w.variant : ''}`;
 const motion = () => settings.get('run.anims') !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -81,6 +102,7 @@ export class WorksPage {
   }
 
   open(id) {
+    if (id === 'test') { this.renderList('test'); this.renderTest(); this.main.scrollTop = 0; return; }
     const w = WORKS.find(x => x.id === id);
     this.renderList(w?.id);
     if (w) this.renderWork(w); else this.renderOverview();
@@ -90,9 +112,10 @@ export class WorksPage {
   renderList(active) {
     const solved = store.get('practice.solved', {});
     const seen = store.get('works.seen', {});
-    this.list.innerHTML = WORK_GROUPS.map(g => `<div class="wk-g"><div class="wk-gt">${esc(g.title)}</div>${g.ids.map(id => {
+    const best = store.get('works.test.best', null);
+    this.list.innerHTML = `<div class="wk-g"><div class="wk-gt">Перед зачётом и экзаменом</div><a class="wk-it${active === 'test' ? ' on' : ''}" href="#/works/test"><span class="wk-badge ex">ТЕСТ</span><span class="wk-tt">Тест по семестру: 20 вопросов</span><span class="wk-st">${best != null ? `<b class="${best >= 12 ? 'ok' : 'seen'}">${best}</b>` : ''}</span></a></div>` + WORK_GROUPS.map(g => `<div class="wk-g"><div class="wk-gt">${esc(g.title)}</div>${g.ids.map(id => {
       const w = WORKS.find(x => x.id === id);
-      return `<a class="wk-it${id === active ? ' on' : ''}" href="#/works/${id}"><span class="wk-badge ${w.kind === 'ЛР' ? 'lr' : 'sr'}">${w.kind}-${w.num}</span><span class="wk-tt">${esc(w.title)}${w.variant ? ` <em>${w.variant}</em>` : ''}</span><span class="wk-st">${solved[w.task] ? '<b class="ok" title="Решена в разделе «Задачи»">✓</b>' : seen[id] ? '<b class="seen" title="Разбор открывали">◦</b>' : ''}</span></a>`;
+      return `<a class="wk-it${id === active ? ' on' : ''}" href="#/works/${id}"><span class="wk-badge ${kindCls(w)}">${w.kind}-${w.num}</span><span class="wk-tt">${esc(w.title)}${w.variant ? ` <em>${w.variant}</em>` : ''}</span><span class="wk-st">${solved[w.task] ? '<b class="ok" title="Решена в разделе «Задачи»">✓</b>' : seen[id] ? '<b class="seen" title="Разбор открывали">◦</b>' : ''}</span></a>`;
     }).join('')}</div>`).join('');
   }
 
@@ -106,7 +129,8 @@ export class WorksPage {
       <div class="wk-sum"><div><b>${WORKS.length}</b><small>работ</small></div><div><b>${n}</b><small>сдано в «Задачах»</small></div><div><b>${WORKS.reduce((s, w) => s + w.stages.length, 0)}</b><small>шагов сборки</small></div><div><b>${WORKS.reduce((s, w) => s + (w.mistakes?.length || 0), 0)}</b><small>разобранных ошибок</small></div></div>
       <h2>Как работать с разбором</h2>
       <ol class="wk-how"><li><b>Прочитайте условие и ловушки</b> до того, как писать код: половина ошибок в ЛР и СР — в формате вывода.</li><li><b>Соберите программу по шагам.</b> На каждом шаге видно, какие строки добавились; любой шаг можно запустить.</li><li><b>Посмотрите разметку вывода:</b> какой printf и какой спецификатор напечатал каждый символ.</li><li><b>Решите сами</b> в разделе «Задачи» и вернитесь в блок «Моё решение» — он сверит ваш вывод с эталоном посимвольно.</li></ol>
-      <div class="wk-grid">${WORKS.map(w => `<a class="wk-card" href="#/works/${w.id}"><span class="wk-badge ${w.kind === 'ЛР' ? 'lr' : 'sr'}">${label(w)}</span><b>${esc(w.title)}</b><small>${esc(w.topic)}</small><span class="wk-tags">${w.tags.slice(0, 3).map(t => `<i>${esc(t)}</i>`).join('')}</span>${solved[w.task] ? '<span class="wk-done">✓ сдано</span>' : ''}</a>`).join('')}</div>
+      <a class="hx-works wk-testban" href="#/works/test"><div><small>Компьютерный тест</small><h3>Тест по семестру — как на зачёте и экзамене</h3><p>20 вопросов по всем 10 темам. От 12 баллов тест засчитывается и баллы добавляются к баллам за задачу.</p></div><span class="btn primary">Пройти тест</span></a>
+      <div class="wk-grid">${WORKS.map(w => `<a class="wk-card" href="#/works/${w.id}"><span class="wk-badge ${kindCls(w)}">${label(w)}</span><b>${esc(w.title)}</b><small>${esc(w.topic)}</small><span class="wk-tags">${w.tags.slice(0, 3).map(t => `<i>${esc(t)}</i>`).join('')}</span>${solved[w.task] ? '<span class="wk-done">✓ сдано</span>' : ''}</a>`).join('')}</div>
     </div>`;
   }
 
@@ -123,7 +147,14 @@ export class WorksPage {
     S.push(['need', 'Суть и что вывести', `<p class="wk-ess">${w.essence}</p><ul class="wk-need">${w.need.map((x, i) => `<li><label><input type="checkbox" data-need="${i}"><span>${x}</span></label></li>`).join('')}</ul>${(() => { const rs = checkRules(w, t, ''); return rs.length ? `<h3 class="wk-h3">Требования к программе</h3><ul class="wk-rules">${rs.map(r => `<li><span class="wk-ri">—</span>${esc(r.msg)}</li>`).join('')}</ul><p class="muted">Блок «Моё решение» проверит эти требования в вашем коде автоматически.</p>` : ''; })()}`]);
     S.push(['traps', 'Ловушки', `<div class="wk-traps">${w.traps.map(([h, d], i) => `<div class="wk-trap"><b><span>${i + 1}</span>${h}</b><p>${d}</p></div>`).join('')}</div>`]);
     S.push(['idea', 'Идея и математика', `<div class="wk-idea">${w.idea}</div>`]);
-    if (w.viz) S.push(['viz', 'Наглядно', `<p>${w.viz === 'prism' ? 'Карта всех 2500 призм: строка — h, столбец — a, цвет — насколько V/S близко к единице. Красная рамка — ответ программы. «Перебор» проходит клетки в том же порядке, что и циклы.' : 'Синяя кривая — левая часть уравнения, жёлтая прямая — правая. Корни — точки пересечения. Двигайте ползунки или выберите готовый случай: корни скользят по графику, а в дереве ниже загорается путь к коду ответа.'}</p><div data-viz></div>`]);
+    const VIZ_TXT = {
+      prism: 'Карта всех 2500 призм: строка — h, столбец — a, цвет — насколько V/S близко к единице. Красная рамка — ответ программы. «Перебор» проходит клетки в том же порядке, что и циклы.',
+      equation: 'Синяя кривая — левая часть уравнения, жёлтая прямая — правая. Корни — точки пересечения. Двигайте ползунки или выберите готовый случай: корни скользят по графику, а в дереве ниже загорается путь к коду ответа.',
+      base7: 'Перевод числа по шагам. Введите число: в семеричную — деление на 7, остатки становятся цифрами записи; в десятичную — каждая цифра умножается на свою степень семёрки.',
+      rectree: 'Дерево рекурсивных вызовов F(n, m). Зелёные листья — нечётное n·m, ответ сразу. Красная ветка повторяет себя или растёт — счётчик вызовов доходит до порога, и программа печатает «!».',
+    };
+    if (w.paper) S.push(['paper', 'Решение на бумаге', `<div class="wk-paper">${w.paper.html}${w.paper.consts?.length ? `<h3 class="wk-h3">Готовые значения для кода</h3><table class="tbl wk-consts"><tr><th>имя</th><th>значение</th><th>что это</th></tr>${w.paper.consts.map(([n, v, c]) => `<tr><td><code>${esc(n)}</code></td><td><code>${esc(v)}</code></td><td>${esc(c)}</td></tr>`).join('')}</table>${w.paper.consts.some(([n]) => /^[A-Z_][A-Z0-9_]*$/.test(n)) ? `<button class="btn small" data-copydef>Скопировать как #define</button>` : ''}` : ''}</div>`]);
+    if (w.viz) S.push(['viz', 'Наглядно', `<p>${VIZ_TXT[w.viz] || ''}</p><div data-viz></div>`]);
     S.push(['plan', 'План решения', `<ol class="wk-plan">${w.plan.map(p => `<li>${p}</li>`).join('')}</ol>`]);
     S.push(['build', 'Сборка программы по шагам', `<div class="wk-steps" data-steps>${w.stages.map((s, i) => `<button data-stage="${i}"><span>${i + 1}</span>${esc(s.t)}</button>`).join('')}</div><div class="wk-stage" data-stagebox></div>`]);
     S.push(['layout', 'Разметка вывода', `<p>Эталонное решение запущено${input.trim() ? ` с вводом <code>${esc(input.replace(/\n/g, ' ⏎ '))}</code>` : ''}. Каждый кусок вывода окрашен по спецификатору, который его напечатал; <i class="ws">·</i> — пробел, ↵ — перевод строки. Наведите на кусок или нажмите «Проиграть».</p><div class="wk-lay" data-layout></div>`]);
@@ -135,7 +166,7 @@ export class WorksPage {
     const prev = WORKS[idx - 1], next = WORKS[idx + 1];
     this.main.innerHTML = `<div class="wk-wrap"><div class="wk-in">
       <div class="kicker">${esc(w.topic)}</div>
-      <h1><span class="wk-badge big ${w.kind === 'ЛР' ? 'lr' : 'sr'}">${label(w)}</span>${esc(w.title)}</h1>
+      <h1><span class="wk-badge big ${kindCls(w)}">${label(w)}</span>${esc(w.title)}</h1>
       <div class="wk-meta"><span>~${w.minutes} мин</span>${w.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       <div class="wk-acts"><a class="btn primary" href="#/practice/${t.id}">Решать с автопроверкой</a><button class="btn" data-open="solution">Решение — во вселенную</button><button class="btn ghost" data-open="stage">Текущий шаг — в редактор</button></div>
       ${S.map(([id, title, body], i) => sec(id, title, body, i + 1)).join('')}
@@ -273,8 +304,18 @@ export class WorksPage {
     const verdict = error ? `<b class="bad">Программа завершилась с ошибкой:</b> ${esc(error.message)}${error.line ? ` (строка ${error.line})` : ''}`
       : same ? '<b class="good">Вывод совпадает с эталоном символ в символ.</b>'
         : `<b class="bad">Первое расхождение: строка ${line + 1}, позиция ${col + 1}.</b> Ожидалось ${descCh(E[line]?.[col] ?? (E[line] == null ? null : ''))}, получено ${descCh(G[line]?.[col] ?? (G[line] == null ? null : ''))}.`;
+    // подсказки по частым причинам посимвольного расхождения
+    const tips = [];
+    if (!same && !error) {
+      const gl = G[line] ?? '', el = E[line] ?? '';
+      if (/-0\.0+\b/.test(gl) && !/-0\.0+\b/.test(el)) tips.push('Похоже на <b>минус ноль</b>: программа печатает «-0.000…», а эталон — «0.000…». Перед выводом замените −0 на 0: <code>if (x == 0) x = 0;</code>');
+      else if (gl.trimEnd() === el.trimEnd() && gl !== el) tips.push('Лишние или недостающие <b>пробелы в конце строки</b>.');
+      else if (/[А-Яа-яЁё]/.test(gl) && !/[А-Яа-яЁё]/.test(el)) tips.push('В выводе есть <b>лишний текст</b> (приглашение к вводу?). При посимвольной проверке печатайте только то, что требует шаблон.');
+      else if (E[line] != null && G[line] == null) tips.push('Программа вывела <b>меньше строк</b>, чем нужно — не хватает вывода или перевода строки <code>\\n</code>.');
+      else if (E[line] == null && G[line] != null) tips.push('Программа вывела <b>лишние строки</b> — например, лишний <code>\\n</code> или отладочный printf.');
+    }
     box.hidden = false;
-    box.innerHTML = `<div class="cmp-leg"><span class="exp">эталон</span><span class="got">${esc(gotLabel)}</span></div><div class="cmp-body">${body}</div><div class="cmp-v" hidden>${verdict}</div>`;
+    box.innerHTML = `<div class="cmp-leg"><span class="exp">эталон</span><span class="got">${esc(gotLabel)}</span></div><div class="cmp-body">${body}</div><div class="cmp-v" hidden>${verdict}${tips.map(t => `<div class="cmp-tip">${t}</div>`).join('')}</div>`;
     const v = box.querySelector('.cmp-v');
     const cells = [];
     const last = same ? end - 1 : line;
@@ -353,9 +394,76 @@ export class WorksPage {
     if (r.inp.trim()) box.insertAdjacentHTML('afterbegin', `<p class="muted">Ввод теста ${i + 1}: <code>${esc(r.inp.replace(/\n/g, ' ⏎ ').slice(0, 200))}</code></p>`);
   }
 
+  // ——— тест по семестру ———
+  renderTest() {
+    const bank = testBank();
+    const qs = [];
+    for (let t = 1; t <= 10; t++) qs.push(...shuffle(bank.filter(q => q.topic === t)).slice(0, 2));
+    // варианты ответа тоже перемешиваем
+    this.test = { qs: shuffle(qs).map(q => { const order = shuffle(q.opts.map((_, i) => i)); return { ...q, opts: order.map(i => q.opts[i]), a: order.indexOf(q.a) }; }), i: 0, ans: [] };
+    this.showTestQ();
+  }
+  testStrip() {
+    const T = this.test;
+    return `<div class="wk-strip">${T.qs.map((_, i) => `<i class="${i < T.ans.length ? (T.ans[i] ? 'ok' : 'no') : i === T.i ? 'cur' : ''}"></i>`).join('')}<b style="--p:${12 / 20}"></b></div>`;
+  }
+  showTestQ() {
+    const T = this.test, q = T.qs[T.i];
+    this.main.innerHTML = `<div class="wk-in wk-test">
+      <div class="kicker">Тест по семестру · вопрос ${T.i + 1} из ${T.qs.length} · тема ${q.topic}</div>
+      ${this.testStrip()}
+      <h2 class="wk-tq">${q.q}</h2>
+      <div class="q-opts">${q.opts.map((o, i) => `<button class="q-opt" data-tans="${i}">${o}</button>`).join('')}</div>
+      <div class="q-ex" data-tex hidden></div>
+      <div class="wk-st-a"><button class="btn primary" data-tnext hidden>${T.i + 1 < T.qs.length ? 'Следующий вопрос →' : 'Результат'}</button></div>
+    </div>`;
+  }
+  answerTest(i) {
+    const T = this.test, q = T.qs[T.i];
+    if (T.ans.length > T.i) return;
+    const ok = i === q.a;
+    T.ans.push(ok);
+    this.main.querySelectorAll('[data-tans]').forEach((b, k) => { b.disabled = true; if (k === q.a) b.classList.add('right'); if (k === i && !ok) b.classList.add('wrong'); });
+    const ex = this.main.querySelector('[data-tex]');
+    ex.hidden = false; ex.innerHTML = (ok ? 'Верно. ' : 'Не совсем. ') + q.ex;
+    this.main.querySelector('[data-tnext]').hidden = false;
+    this.main.querySelector('.wk-strip').outerHTML = this.testStrip();
+  }
+  finishTest() {
+    const T = this.test, score = T.ans.filter(Boolean).length;
+    const best = store.get('works.test.best', null);
+    if (best == null || score > best) store.set('works.test.best', score);
+    const wrong = T.qs.map((q, i) => ({ q, ok: T.ans[i] })).filter(x => !x.ok);
+    const link = (f) => (f.kind === 'learn' ? `#/learn/${f.id}` : `#/works/${f.id}`);
+    this.main.innerHTML = `<div class="wk-in wk-test">
+      <div class="kicker">Тест по семестру · результат</div>
+      <h1><span data-score>0</span> из ${T.qs.length}</h1>
+      <div class="wk-strip big">${T.qs.map(() => '<i></i>').join('')}<b style="--p:${12 / 20}"><span>12 — зачёт теста</span></b></div>
+      <p class="wk-verdict" data-verdict hidden>${score >= 12 ? `<b class="good">Тест засчитан.</b> На зачёте и экзамене ${score} баллов добавились бы к баллам за задачу.` : `<b class="bad">Меньше 12 баллов</b> — на зачёте и экзамене баллы за тест не засчитываются. Повторите темы ниже и пройдите тест ещё раз.`}</p>
+      ${wrong.length ? `<h2>Что повторить</h2><ul class="wk-wrong">${wrong.map(({ q }) => `<li><b>Тема ${q.topic}.</b> ${q.q}<br><span class="muted">Ответ: ${q.opts[q.a]}.</span> <a href="${link(q.from)}">${esc(q.from.title)} →</a></li>`).join('')}</ul>` : '<p class="good">Ни одной ошибки!</p>'}
+      <div class="wk-st-a"><button class="btn primary" data-tagain>Пройти заново (другие вопросы)</button><a class="btn ghost" href="#/works">К разборам</a></div>
+    </div>`;
+    // анимация: сегменты загораются по очереди, счёт растёт, на пороге 12 — вспышка
+    const segs = [...this.main.querySelectorAll('.wk-strip.big i')], num = this.main.querySelector('[data-score]'), mark = this.main.querySelector('.wk-strip.big b');
+    let k = 0, sc = 0;
+    const step = () => {
+      if (!this.main.contains(num)) return;
+      if (k >= segs.length) { this.main.querySelector('[data-verdict]').hidden = false; this.renderList('test'); return; }
+      const ok = k < score;   // сначала все верные ответы, потом неверные — отметка 12 стоит на своём месте
+      segs[k].classList.add(ok ? 'ok' : 'no', 'pop');
+      if (ok) { sc++; num.textContent = sc; if (sc === 12) mark.classList.add('hit'); }
+      k++;
+      setTimeout(step, motion() ? 90 : 0);
+    };
+    step();
+  }
+
   onClick(e) {
     const g = (sel) => e.target.closest(sel);
     let b;
+    if ((b = g('[data-tans]'))) { this.answerTest(+b.dataset.tans); return; }
+    if (g('[data-tnext]')) { if (++this.test.i < this.test.qs.length) this.showTestQ(); else this.finishTest(); this.main.scrollTop = 0; return; }
+    if (g('[data-tagain]')) { this.renderTest(); return; }
     if ((b = g('[data-stage]'))) { this.showStage(+b.dataset.stage); return; }
     if ((b = g('[data-stagego]'))) { this.showStage(Math.max(0, Math.min(this.w.stages.length - 1, this.stage + +b.dataset.stagego))); this.main.querySelector('#wk-build').scrollIntoView({ behavior: motion() ? 'smooth' : 'auto', block: 'start' }); return; }
     if (g('[data-runstage]')) {
@@ -363,6 +471,11 @@ export class WorksPage {
       const r = run(this.stageCode(this.stage), (this.w.input ?? this.t.tests[0]) + '\n');
       pre.hidden = false;
       pre.innerHTML = r.compileError ? `<span class="bad">ошибка компиляции: строка ${r.compileError.line}: ${esc(r.compileError.message)}</span>` : visText(r.output || '(программа ничего не вывела)') + (r.error ? `\n<span class="bad">${esc(r.error.message)}</span>` : '');
+      return;
+    }
+    if ((b = g('[data-copydef]'))) {
+      const txt = this.w.paper.consts.filter(([n]) => /^[A-Z_][A-Z0-9_]*$/.test(n)).map(([n, v, c]) => `#define ${n} ${v}${c ? '   /* ' + c + ' */' : ''}`).join('\n');
+      navigator.clipboard?.writeText(txt).then(() => { b.textContent = 'Скопировано'; setTimeout(() => (b.textContent = 'Скопировать как #define'), 1500); }).catch(() => {});
       return;
     }
     if (g('[data-play]')) { if (this.playing) this.playing = false; else this.playLayout(); return; }
