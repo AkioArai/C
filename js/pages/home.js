@@ -3,6 +3,7 @@ import { LESSONS, TOPICS } from '../content/lessons.js';
 import { TASKS, TASK_TOPICS, LEVELS } from '../content/tasks.js';
 import { EXAMPLES } from '../content/examples.js';
 import { store } from '../store.js';
+import { WORKS } from '../content/works.js';
 import { stats as xpStats, ACHIEVEMENTS } from '../ui/xp.js';
 
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -120,7 +121,7 @@ export class HomePage {
       </section>
 
       <section class="hx-works">
-        <div><small>Лабораторные и самостоятельные</small><h3>Разборы ЛР и СР — от условия до сдачи</h3><p>14 работ: ловушки формата, математика, сборка программы по шагам, разметка вывода и посимвольная сверка вашего решения с эталоном.</p></div>
+        <div><small>Лабораторные и самостоятельные</small><h3>Разборы ЛР и СР — от условия до сдачи</h3><p>${WORKS.length} работ: ловушки формата, математика, сборка программы по шагам, разметка вывода и посимвольная сверка вашего решения с эталоном.</p></div>
         <button class="btn primary big" data-home="works">Открыть разборы${ARROW}</button>
       </section>
 

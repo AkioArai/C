@@ -2390,3 +2390,46 @@ i.ws { font-style: normal; color: var(--faint); }
   .wk-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wk-sum div:nth-child(2) { border-right: 0; }
 }
+
+/* ——— разборы: требования и наглядные блоки ——— */
+.wk-h3 { font-size: 14px; color: var(--text); margin: 20px 0 8px; }
+.wk-rules { list-style: none; padding: 0; margin: 8px 0; border: 1px solid var(--line); }
+.wk-rules li { display: flex; gap: 10px; padding: 7px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; color: var(--text2); margin: 0; }
+.wk-rules li:last-child { border-bottom: 0; }
+.wk-ri { font: 700 12px var(--mono); color: var(--muted); width: 14px; flex: none; }
+.wk-rules.mine li.ok .wk-ri { color: var(--green); }
+.wk-rules.mine li.no { color: var(--text); background: color-mix(in srgb, var(--red) 8%, transparent); }
+.wk-rules.mine li.no .wk-ri { color: var(--red); }
+.vz-prism { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+.vz-prism canvas[data-heat] { display: block; cursor: crosshair; border: 1px solid var(--line); background: var(--bg); }
+.vz-side { flex: 1 1 220px; min-width: 220px; }
+.vz-side canvas { display: block; border: 1px solid var(--line); background: var(--bg); }
+.vz-info { font: 12.5px/1.6 var(--mono); color: var(--text2); margin: 10px 0; min-height: 80px; }
+.vz-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+.vz-leg i { display: inline-block; width: 10px; height: 10px; margin-right: -6px; }
+.vz-leg .b0 { background: var(--yellow); } .vz-leg .b1 { background: var(--green); } .vz-leg .b2 { background: var(--blue); } .vz-leg .b3 { background: var(--violet); } .vz-leg .b4 { background: var(--panel3); }
+.vz-ctl { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 8px; }
+.vz-ctl label { display: flex; align-items: center; gap: 8px; font: 13px var(--mono); color: var(--text); }
+.vz-ctl input { width: 140px; accent-color: var(--accent); }
+.vz-ctl b { min-width: 32px; color: var(--accent); }
+.vz-pre { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.vz-graph canvas { display: block; border: 1px solid var(--line); max-width: 100%; }
+.vz-res { margin: 10px 0 14px; font-size: 13.5px; line-height: 1.7; color: var(--text2); }
+.vz-code { display: inline-grid; place-items: center; min-width: 26px; height: 26px; background: var(--accent); color: var(--bg); font: 700 14px var(--mono); margin-right: 6px; }
+.vz-tree { width: 100%; max-width: 720px; display: block; border: 1px solid var(--line); background: var(--panel); }
+.vz-tree line { stroke: var(--line2); stroke-width: 1.5; transition: stroke .2s; }
+.vz-tree .te text { fill: var(--faint); font: 10px var(--mono); text-anchor: middle; }
+.vz-tree .te.on line { stroke: var(--accent2, var(--yellow)); stroke-width: 3; }
+.vz-tree .te.on text { fill: var(--accent2, var(--yellow)); }
+.vz-tree rect { fill: var(--bg); stroke: var(--line2); transition: fill .2s, stroke .2s; }
+.vz-tree .tn text { fill: var(--text2); font: 11.5px var(--mono); text-anchor: middle; }
+.vz-tree .tn.on rect { stroke: var(--accent2, var(--yellow)); stroke-width: 2; }
+.vz-tree .tn.on text { fill: var(--text); }
+.vz-tree .tn.end rect { fill: var(--accent2, var(--yellow)); animation: vzPulse .6s ease-out; }
+.vz-tree .tn.end text { fill: var(--bg); font-weight: 700; }
+@keyframes vzPulse { 0% { stroke-width: 8; } 100% { stroke-width: 2; } }
+.res-rules { border: 1px solid var(--line); border-left: 3px solid var(--green); padding: 8px 14px; margin: 10px 0; font-size: 13px; background: var(--panel); }
+.res-rules.bad { border-left-color: var(--red); }
+.res-rules ul { margin: 6px 0; padding-left: 18px; color: var(--text2); }
+.res-rules a { display: inline-block; margin-top: 4px; color: var(--accent); text-decoration: none; }
+.res-rules b { display: block; color: var(--text); font-weight: 600; }
