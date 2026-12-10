@@ -57,6 +57,7 @@ export class PracticePage {
               <button class="chip" data-t="9">Тема 9</button>
               <button class="chip" data-t="10">Тема 10</button>
               <button class="chip" data-t="sr">ЛР и СР</button>
+              <button class="chip" data-t="exam">Зачёт и экзамен</button>
             </div>
             <div class="seg prac-lv" data-flevel>
               <button data-l="all">Любые</button>
@@ -88,7 +89,7 @@ export class PracticePage {
       <a class="task-item ${this.current?.id === t.id ? 'active' : ''} ${solved[t.id] ? 'solved' : ''}" href="#/practice/${t.id}">
         <span class="ti-st" title="${solved[t.id] ? 'Решено' : 'Ещё не решено'}">${solved[t.id] ? '<svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : TASKS.indexOf(t) + 1}</span>
         <span class="ti-b"><span class="tt">${esc(t.title)}</span>
-        <span class="tm"><span class="lvl lvl-${t.level}">${LEVELS[t.level].name}</span><span>${t.topic === 'sr' ? 'ЛР / СР' : 'Тема ' + t.topic}</span></span></span>
+        <span class="tm"><span class="lvl lvl-${t.level}">${LEVELS[t.level].name}</span><span>${t.topic === 'sr' ? 'ЛР / СР' : t.topic === 'exam' ? 'Зачёт / экзамен' : 'Тема ' + t.topic}</span></span></span>
       </a>`).join('') || '<div class="empty">Нет задач с такими фильтрами.</div>';
     this.list.querySelector('.task-item.active')?.scrollIntoView({ block: 'nearest' });
   }
@@ -138,7 +139,7 @@ export class PracticePage {
           <div class="task-top"><div class="kicker">${TASK_TOPICS[t.topic]}</div>
             <nav class="task-nav">${(() => { const i = TASKS.indexOf(t), p = TASKS[i - 1], n = TASKS[i + 1]; return `${p ? `<a class="tb-b" href="#/practice/${p.id}" title="Предыдущая: ${esc(p.title)}">‹</a>` : '<span class="tb-b" aria-disabled="true">‹</span>'}<span>${i + 1} / ${TASKS.length}</span>${n ? `<a class="tb-b" href="#/practice/${n.id}" title="Следующая: ${esc(n.title)}">›</a>` : '<span class="tb-b" aria-disabled="true">›</span>'}`; })()}</nav></div>
           <h1>${esc(t.title)}</h1>
-          <div class="task-badges"><span class="pill lvl-${t.level}">${LEVELS[t.level].name}</span>${solved[t.id] ? '<span class="pill ok">✓ решено</span>' : ''}<span class="pill">${t.tests.length} тестов</span>${t.topic === 'sr' ? `<a class="pill wk-link" href="#/works/${t.id}">Подробный разбор →</a>` : ''}</div>
+          <div class="task-badges"><span class="pill lvl-${t.level}">${LEVELS[t.level].name}</span>${solved[t.id] ? '<span class="pill ok">✓ решено</span>' : ''}<span class="pill">${t.tests.length} тестов</span>${t.topic === 'sr' || t.topic === 'exam' ? `<a class="pill wk-link" href="#/works/${t.id}">Подробный разбор →</a>` : ''}</div>
           ${t.text}
           <h3>Входные данные</h3><p>${t.input}</p>
           <h3>Выходные данные</h3><p>${t.output}</p>

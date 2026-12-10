@@ -25,7 +25,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // ——— защита от «смеси версий»: страница и код должны быть из одного обновления ———
-export const APP_VERSION = '21';
+export const APP_VERSION = '22';
 {
   const pageVer = document.querySelector('meta[name="app-version"]')?.content;
   if (pageVer !== APP_VERSION && !sessionStorage.getItem('cu.verfix')) {
@@ -209,6 +209,7 @@ function commands() {
     C('Выровнять отступы в коде', () => L().formatCode(), 'Shift+Alt+F', 'format форматировать prettier'),
     C('Поделиться кодом: скопировать ссылку', () => L().share(), '', 'share ссылка link'),
     C('Разборы ЛР и СР', () => { location.hash = '#/works'; }, '', 'лабораторные самостоятельные лр ср разбор работы сдать'),
+    C('Тест по семестру (20 вопросов, как на зачёте)', () => { location.hash = '#/works/test'; }, '', 'тест зачёт экзамен компьютерный тест 20 вопросов проверь себя'),
     ...WORKS.map(w => C(`Разбор ${w.kind}-${w.num}${w.variant ? ' (' + w.variant + ')' : ''}: ${w.title}`, () => { location.hash = '#/works/' + w.id; }, '', 'разбор лабораторная самостоятельная ' + w.tags.join(' '))),
     C('Тренажёр: угадай вывод', () => { location.hash = '#/drill/quiz'; }, '', 'drill quiz викторина'),
     C('Таблица ASCII', () => { location.hash = '#/drill/ascii'; }, '', 'ascii коды символов'),
