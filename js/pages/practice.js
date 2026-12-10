@@ -6,6 +6,7 @@ import { esc } from '../universe/explain.js';
 import { store, confirmClick } from '../store.js';
 import { award } from '../ui/xp.js';
 import { confetti } from '../ui/fx.js';
+import { WORKS, checkRules } from '../content/works.js';
 
 const expectedCache = new Map();
 
@@ -245,6 +246,14 @@ export class PracticePage {
           <div><span>Ваш вывод</span><pre>${esc(r.got)}${r.error ? `\n<span class="bad">${esc(r.error.message)} (строка ${r.error.line})</span>` : ''}</pre></div>
         </div>
       </details>`).join('') +
+      (() => {
+        // ЛР и СР: требования задания (без массивов, без pow, функции…) — проверяем и при зелёных тестах
+        const w = WORKS.find(x => x.task === t.id);
+        if (!w) return '';
+        const rs = checkRules(w, t, this.editor.value);
+        const badR = rs.filter(r => !r.ok);
+        return `<div class="res-rules ${badR.length ? 'bad' : 'ok'}"><b>${badR.length ? 'Требования задания не выполнены:' : 'Требования задания выполнены'}</b>${badR.length ? `<ul>${badR.map(r => `<li>${esc(r.msg)}</li>`).join('')}</ul>` : ''}<a href="#/works/${w.id}">Подробный разбор работы →</a></div>`;
+      })() +
       (!all ? `<p class="muted" style="font-size:12.5px;margin:6px 2px">Совет: нажмите «Во вселенной» и выполните программу пошагово на этом входе, чтобы увидеть, где значения расходятся с ожидаемыми.</p>` : '');
     res.onclick = (e) => {
       const c = e.target.closest('[data-rt]');

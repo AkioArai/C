@@ -1,7 +1,8 @@
 // Раздел «Разборы ЛР и СР»: подробный разбор каждой лабораторной и самостоятельной работы.
 // Условие → суть и ловушки → идея → план → пошаговая сборка кода → разметка вывода →
 // трассировка → типичные ошибки (с посимвольной сверкой) → проверь себя → проверка своего решения.
-import { WORKS, WORK_GROUPS, applyMistake } from '../content/works.js';
+import { WORKS, WORK_GROUPS, applyMistake, checkRules } from '../content/works.js';
+import { mountViz } from './worksviz.js';
 import { TASKS, compareOutput } from '../content/tasks.js';
 import { compile, Interpreter, RuntimeError } from '../compiler/index.js';
 import { highlight } from '../ui/highlight.js';
@@ -119,9 +120,10 @@ export class WorksPage {
     const sec = (id, title, body, n) => `<section class="wk-sec" id="wk-${id}"><h2><span class="wk-n">${n}</span>${title}</h2>${body}</section>`;
     const S = [];
     S.push(['cond', 'Условие', `<div class="wk-orig">${w.original}</div>${w.diff ? `<div class="callout"><div class="ct">Чем версия на сайте отличается</div><p>${w.diff}</p></div>` : ''}<p class="muted">Проверка: ${t.check === 'exact' ? '<b>посимвольная</b> — важен каждый пробел и перевод строки' : 'по последним числам вывода'}. Тестов: ${t.tests.length}.</p>`]);
-    S.push(['need', 'Суть и что вывести', `<p class="wk-ess">${w.essence}</p><ul class="wk-need">${w.need.map((x, i) => `<li><label><input type="checkbox" data-need="${i}"><span>${x}</span></label></li>`).join('')}</ul>`]);
+    S.push(['need', 'Суть и что вывести', `<p class="wk-ess">${w.essence}</p><ul class="wk-need">${w.need.map((x, i) => `<li><label><input type="checkbox" data-need="${i}"><span>${x}</span></label></li>`).join('')}</ul>${(() => { const rs = checkRules(w, t, ''); return rs.length ? `<h3 class="wk-h3">Требования к программе</h3><ul class="wk-rules">${rs.map(r => `<li><span class="wk-ri">—</span>${esc(r.msg)}</li>`).join('')}</ul><p class="muted">Блок «Моё решение» проверит эти требования в вашем коде автоматически.</p>` : ''; })()}`]);
     S.push(['traps', 'Ловушки', `<div class="wk-traps">${w.traps.map(([h, d], i) => `<div class="wk-trap"><b><span>${i + 1}</span>${h}</b><p>${d}</p></div>`).join('')}</div>`]);
     S.push(['idea', 'Идея и математика', `<div class="wk-idea">${w.idea}</div>`]);
+    if (w.viz) S.push(['viz', 'Наглядно', `<p>${w.viz === 'prism' ? 'Карта всех 2500 призм: строка — h, столбец — a, цвет — насколько V/S близко к единице. Красная рамка — ответ программы. «Перебор» проходит клетки в том же порядке, что и циклы.' : 'Синяя кривая — левая часть уравнения, жёлтая прямая — правая. Корни — точки пересечения. Двигайте ползунки или выберите готовый случай: корни скользят по графику, а в дереве ниже загорается путь к коду ответа.'}</p><div data-viz></div>`]);
     S.push(['plan', 'План решения', `<ol class="wk-plan">${w.plan.map(p => `<li>${p}</li>`).join('')}</ol>`]);
     S.push(['build', 'Сборка программы по шагам', `<div class="wk-steps" data-steps>${w.stages.map((s, i) => `<button data-stage="${i}"><span>${i + 1}</span>${esc(s.t)}</button>`).join('')}</div><div class="wk-stage" data-stagebox></div>`]);
     S.push(['layout', 'Разметка вывода', `<p>Эталонное решение запущено${input.trim() ? ` с вводом <code>${esc(input.replace(/\n/g, ' ⏎ '))}</code>` : ''}. Каждый кусок вывода окрашен по спецификатору, который его напечатал; <i class="ws">·</i> — пробел, ↵ — перевод строки. Наведите на кусок или нажмите «Проиграть».</p><div class="wk-lay" data-layout></div>`]);
@@ -143,6 +145,7 @@ export class WorksPage {
     this.showStage(0, false);
     this.renderLayout(input);
     this.renderMine();
+    if (w.viz) mountViz(this.main.querySelector('[data-viz]'), w.viz, motion());
     this.spy();
   }
 
@@ -318,7 +321,8 @@ export class WorksPage {
       box.innerHTML = `<p>Своего решения этой работы пока нет. Напишите его в разделе «Задачи» — код сохраняется автоматически, — и вернитесь сюда: программа будет прогнана на всех ${this.t.tests.length} тестах и сверена с эталоном посимвольно.</p><a class="btn primary" href="#/practice/${this.t.id}">Написать решение</a>`;
       return;
     }
-    box.innerHTML = `<p>Найдено ваше решение из раздела «Задачи» (${code.split('\n').length} строк). Проверка прогонит его на всех тестах.</p><div class="wk-st-a"><button class="btn primary" data-mycheck>Проверить моё решение</button><a class="btn ghost" href="#/practice/${this.t.id}">Открыть в «Задачах»</a></div><div class="wk-tests" data-mytests></div><div class="wk-cmp" data-mycmp hidden></div>`;
+    const rules = checkRules(this.w, this.t, code);
+    box.innerHTML = `<p>Найдено ваше решение из раздела «Задачи» (${code.split('\n').length} строк). Проверка прогонит его на всех тестах.</p>${rules.length ? `<ul class="wk-rules mine">${rules.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span class="wk-ri">${r.ok ? '✓' : '✗'}</span>${esc(r.msg)}</li>`).join('')}</ul>` : ''}<div class="wk-st-a"><button class="btn primary" data-mycheck>Проверить моё решение</button><a class="btn ghost" href="#/practice/${this.t.id}">Открыть в «Задачах»</a></div><div class="wk-tests" data-mytests></div><div class="wk-cmp" data-mycmp hidden></div>`;
   }
   checkMine() {
     const t = this.t, code = store.get('practice.code.' + t.id, '');
@@ -335,7 +339,7 @@ export class WorksPage {
       return { inp, exp, got: r.output, error: r.error, ok: !r.error && compareOutput(r.output, exp, t.check || 'tail') };
     });
     const nOk = res.filter(r => r.ok).length;
-    out.innerHTML = `<div class="wk-tchips">${res.map((r, i) => `<button class="wk-tc ${r.ok ? 'ok' : 'no'}" data-mytest="${i}">тест ${i + 1} ${r.ok ? '✓' : '✗'}</button>`).join('')}</div><p>${nOk === res.length ? '<b class="good">Все тесты пройдены — работу можно сдавать.</b>' : `<b class="bad">Пройдено ${nOk} из ${res.length}.</b> Нажмите на тест, чтобы увидеть посимвольную сверку.`}</p>`;
+    out.innerHTML = `<div class="wk-tchips">${res.map((r, i) => `<button class="wk-tc ${r.ok ? 'ok' : 'no'}" data-mytest="${i}">тест ${i + 1} ${r.ok ? '✓' : '✗'}</button>`).join('')}</div><p>${nOk === res.length && checkRules(this.w, t, code).every(r => r.ok) ? '<b class="good">Все тесты пройдены и требования выполнены — работу можно сдавать.</b>' : nOk === res.length ? '<b class="bad">Все тесты пройдены, но не выполнены требования задания (список выше) — на сдаче это заметят.</b>' : `<b class="bad">Пройдено ${nOk} из ${res.length}.</b> Нажмите на тест, чтобы увидеть посимвольную сверку.`}</p>`;
     this.myRes = res;
     const firstBad = res.findIndex(r => !r.ok);
     this.showMyTest(firstBad >= 0 ? firstBad : 0);

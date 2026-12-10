@@ -1,5 +1,5 @@
 // Проверка разборов ЛР и СР: этапы компилируются и работают, «ошибки» применяются и меняют вывод.
-import { WORKS, WORK_GROUPS, applyMistake } from '../js/content/works.js';
+import { WORKS, WORK_GROUPS, applyMistake, checkRules } from '../js/content/works.js';
 import { TASKS } from '../js/content/tasks.js';
 import { runToEnd } from '../js/compiler/index.js';
 
@@ -13,6 +13,7 @@ for (const w of WORKS) {
   const input = (w.input ?? t.tests[0]) + '\n';
   const ref = runToEnd(t.solution, input, { stepLimit: 5e6 });
   if (ref.error || ref.compileError) { bad(`${w.id}: эталон не работает`); continue; }
+  for (const r of checkRules(w, t, t.solution)) if (!r.ok) bad(`${w.id}: эталон нарушает требование «${r.msg}»`); else pass++;
   if (!w.stages?.length || w.stages[w.stages.length - 1].code !== null) bad(`${w.id}: последний этап должен быть эталоном (code: null)`);
   w.stages.forEach((st, i) => {
     if (st.code === null) return;
