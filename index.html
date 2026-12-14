@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Вселенная Си</title>
   <meta name="description" content="Вселенная Си — учебник и лаборатория языка C: пишите код и смотрите, как он работает внутри. Память, каждый шаг и объяснение каждой строки.">
-  <meta name="app-version" content="22">
+  <meta name="app-version" content="23">
   <meta name="theme-color" content="#0a0b0d">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
@@ -40,7 +40,7 @@
     <a href="#/drill" data-nav="drill" class="rail-i" title="Тренажёр: угадай вывод"><svg class="ic" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span>Тренажёр</span></a>
     <div class="rail-sp"></div>
     <button class="rail-i" data-tour title="Как пользоваться: короткая экскурсия"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M9.5 9.5V8h5v3.5H12V14"/><path d="M12 17v.01"/></svg><span>Помощь</span></button>
-    <button class="rail-i" data-speed title="Как писать код быстрее: подсказки, шаблоны, клавиши"><svg class="ic" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span>Быстрее</span></button>
+    <button class="rail-i" data-speed title="Как писать код быстрее: подсказки, шаблоны, клавиши"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M7 10h2M11 10h2M15 10h2M7 14h10"/></svg><span>Быстрее</span></button>
     <button class="rail-i" data-settings title="Настройки (Ctrl+,)"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><path d="M13 5h4v4h-4zM7 15h4v4H7z"/></svg><span>Настройки</span></button>
   </nav>
 
@@ -155,7 +155,7 @@
       </div>
     </div>
   </div>
-  <div class="rotate-hint">Поверните телефон горизонтально — так поместятся и код, и память программы.</div>
+  <div class="rotate-hint" role="status"><span>Поверните телефон горизонтально — так поместятся и код, и память программы.</span><button type="button" data-rotate-close aria-label="Скрыть подсказку">×</button></div>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

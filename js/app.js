@@ -25,7 +25,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // ——— защита от «смеси версий»: страница и код должны быть из одного обновления ———
-export const APP_VERSION = '22';
+export const APP_VERSION = '23';
 {
   const pageVer = document.querySelector('meta[name="app-version"]')?.content;
   if (pageVer !== APP_VERSION && !sessionStorage.getItem('cu.verfix')) {
@@ -167,6 +167,13 @@ function cycleTheme(name) {
   else flip();
 }
 $('[data-themetoggle]').addEventListener('click', () => cycleTheme());
+
+// подсказка «поверните телефон»: закрывается и больше не показывается
+try { if (localStorage.getItem('cuniverse.rotate.hidden')) document.documentElement.classList.add('no-rotate-hint'); } catch { /* приватный режим */ }
+document.querySelector('[data-rotate-close]')?.addEventListener('click', () => {
+  document.documentElement.classList.add('no-rotate-hint');
+  try { localStorage.setItem('cuniverse.rotate.hidden', '1'); } catch { /* приватный режим */ }
+});
 
 function toast(text) {
   let t = $('.toast.global');

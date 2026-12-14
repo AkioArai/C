@@ -127,7 +127,7 @@ export class HomePage {
 
       <section class="hx-sec">
         <h2>Запустите пример — и посмотрите внутрь</h2>
-        <div class="hx-ex">${featured.map((ex, i) => `<button class="hx-exi" data-home="example:${ex.id}" style="--i:${i}"><small>${esc(ex.group)}</small><b>${esc(ex.title)}</b><code>${esc(ex.code.split('\n').find(l => /printf|scanf|for|while|->/.test(l))?.trim() || '')}</code><span class="hx-play">${I('<path d="M7 5l12 7-12 7z"/>')}</span></button>`).join('')}</div>
+        <div class="hx-ex">${featured.map((ex, i) => `<button class="hx-exi" data-home="example:${ex.id}" style="--i:${i}"><small>${esc(ex.group)}</small><b>${esc(ex.title)}</b><code>${esc((ex.code.split('\n').find(l => /printf|scanf|for|while|->/.test(l)) || '').replace(/\/\*.*?\*\/|\/\/.*$/g, '').trim())}</code><span class="hx-play">${I('<path d="M7 5l12 7-12 7z"/>')}</span></button>`).join('')}</div>
       </section>
 
       <footer class="hx-foot">

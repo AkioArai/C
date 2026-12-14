@@ -96,6 +96,8 @@ export class PracticePage {
 
   open(id) {
     this.current = TASKS.find(t => t.id === id) || null;
+    // на телефоне открытая задача занимает экран целиком, список прячется
+    this.root.querySelector('.page')?.classList.toggle('has-task', !!this.current);
     this.renderList();
     if (!this.current) { this.renderOverview(); return; }
     this.renderTask(this.current);
@@ -136,6 +138,7 @@ export class PracticePage {
     this.main.innerHTML = `
       <div class="task-view">
         <div class="task-desc"><article class="article">
+          <a class="task-back" href="#/practice">← Все задачи</a>
           <div class="task-top"><div class="kicker">${TASK_TOPICS[t.topic]}</div>
             <nav class="task-nav">${(() => { const i = TASKS.indexOf(t), p = TASKS[i - 1], n = TASKS[i + 1]; return `${p ? `<a class="tb-b" href="#/practice/${p.id}" title="Предыдущая: ${esc(p.title)}">‹</a>` : '<span class="tb-b" aria-disabled="true">‹</span>'}<span>${i + 1} / ${TASKS.length}</span>${n ? `<a class="tb-b" href="#/practice/${n.id}" title="Следующая: ${esc(n.title)}">›</a>` : '<span class="tb-b" aria-disabled="true">›</span>'}`; })()}</nav></div>
           <h1>${esc(t.title)}</h1>
@@ -212,7 +215,9 @@ export class PracticePage {
     btn.disabled = true;
     const mode = t.check || 'tail';
     const results = [];
-    res.innerHTML = '<div class="res-sum">Проверяем…</div>';
+    // живой прогон: деление на каждый тест, загорается по мере проверки
+    res.innerHTML = `<div class="res-sum">Проверяем…</div><div class="res-live">${t.tests.map(() => '<i></i>').join('')}</div>`;
+    const live = [...res.querySelectorAll('.res-live i')];
     for (let i = 0; i < t.tests.length; i++) {
       await new Promise(r => setTimeout(r, 0));
       const input = t.tests[i];
@@ -222,6 +227,9 @@ export class PracticePage {
       const pass = !r.error && compareOutput(r.output, exp, mode);
       results.push({ input, exp, got: r.output, error: r.error, pass });
       res.querySelector('.res-sum').textContent = `Тест ${i + 1} из ${t.tests.length}…`;
+      live[i]?.classList.add(pass ? 'ok' : 'no');
+      if (live[i + 1]) live[i + 1].classList.add('cur');
+      await new Promise(r => setTimeout(r, document.documentElement.classList.contains('reduce-motion') ? 0 : 90));
     }
     btn.disabled = false;
     const passed = results.filter(r => r.pass).length;
