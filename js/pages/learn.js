@@ -28,9 +28,11 @@ export class LearnPage {
     const c = this.content;
     const p = c.scrollHeight - c.clientHeight > 0 ? c.scrollTop / (c.scrollHeight - c.clientHeight) : 1;
     c.querySelector('.read-bar i')?.style.setProperty('width', (p * 100).toFixed(1) + '%');
-    const hs = [...c.querySelectorAll('.article h2[id]')];
+    const hs = [...c.querySelectorAll('.article h2[id], .quiz#quiz')];
     let cur = hs[0]?.id;
     for (const h of hs) if (h.getBoundingClientRect().top - c.getBoundingClientRect().top < 120) cur = h.id;
+    // в самом низу последний раздел не может подняться к верху — подсвечиваем последний пункт оглавления
+    if (p >= 0.995) cur = [...c.querySelectorAll('.toc a')].pop()?.dataset.to || cur;
     c.querySelectorAll('.toc a').forEach(a => a.classList.toggle('on', a.dataset.to === cur));
   }
 

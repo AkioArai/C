@@ -99,6 +99,7 @@ export class WorksPage {
     this.list = root.querySelector('[data-wklist]');
     this.main = root.querySelector('[data-wkmain]');
     root.addEventListener('click', (e) => this.onClick(e));
+    root.addEventListener('change', (e) => { const sel = e.target.closest('[data-wkpick]'); if (sel) location.hash = '#/works' + (sel.value ? '/' + sel.value : ''); });
   }
 
   open(id) {
@@ -119,10 +120,16 @@ export class WorksPage {
     }).join('')}</div>`).join('');
   }
 
+  /** Выбор работы на узком экране, где нет боковой колонки. */
+  pickerHtml(active) {
+    return `<label class="wk-pick"><span>Работа</span><select data-wkpick><option value="">Все разборы</option><option value="test"${active === 'test' ? ' selected' : ''}>Тест по семестру</option>${WORK_GROUPS.map(g => `<optgroup label="${esc(g.title)}">${g.ids.map(id => { const w = WORKS.find(x => x.id === id); return `<option value="${id}"${id === active ? ' selected' : ''}>${label(w)}: ${esc(w.title)}</option>`; }).join('')}</optgroup>`).join('')}</select></label>`;
+  }
+
   renderOverview() {
     const solved = store.get('practice.solved', {});
     const n = WORKS.filter(w => solved[w.task]).length;
     this.main.innerHTML = `<div class="wk-in">
+      ${this.pickerHtml('')}
       <div class="kicker">Лабораторные и самостоятельные работы</div>
       <h1>Разборы ЛР и СР</h1>
       <p class="wk-lead">Каждая работа разобрана от условия до сдачи: что именно требуется, где ловушки, какая математика стоит за решением, как собрать программу по шагам, как устроен посимвольный формат вывода и какие ошибки встречаются чаще всего.</p>
@@ -165,6 +172,7 @@ export class WorksPage {
     const idx = WORKS.indexOf(w);
     const prev = WORKS[idx - 1], next = WORKS[idx + 1];
     this.main.innerHTML = `<div class="wk-wrap"><div class="wk-in">
+      ${this.pickerHtml(w.id)}
       <div class="kicker">${esc(w.topic)}</div>
       <h1><span class="wk-badge big ${kindCls(w)}">${label(w)}</span>${esc(w.title)}</h1>
       <div class="wk-meta"><span>~${w.minutes} мин</span>${w.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>
@@ -185,9 +193,17 @@ export class WorksPage {
     this.io?.disconnect();
     const links = new Map([...this.main.querySelectorAll('[data-wkto]')].map(a => [a.dataset.wkto, a]));
     this.io = new IntersectionObserver((ents) => {
-      for (const e of ents) if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); links.get(e.target.id.slice(3))?.classList.add('on'); }
+      const m = this.main, atEnd = m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
+      for (const e of ents) if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); (atEnd ? [...links.values()].pop() : links.get(e.target.id.slice(3)))?.classList.add('on'); }
     }, { root: this.main, rootMargin: '-20% 0px -70% 0px' });
     this.main.querySelectorAll('.wk-sec').forEach(s => this.io.observe(s));
+    // в самом низу страницы последний раздел не может подняться к верху экрана — подсвечиваем его сами
+    this.main.onscroll = () => {
+      const m = this.main;
+      if (m.scrollTop + m.clientHeight < m.scrollHeight - 4) return;
+      const last = [...links.values()].pop();
+      if (last && !last.classList.contains('on')) { links.forEach(a => a.classList.remove('on')); last.classList.add('on'); }
+    };
   }
 
   // ——— анимация 1: сборка кода по шагам — новые строки въезжают и подсвечиваются ———
@@ -380,7 +396,8 @@ export class WorksPage {
       return { inp, exp, got: r.output, error: r.error, ok: !r.error && compareOutput(r.output, exp, t.check || 'tail') };
     });
     const nOk = res.filter(r => r.ok).length;
-    out.innerHTML = `<div class="wk-tchips">${res.map((r, i) => `<button class="wk-tc ${r.ok ? 'ok' : 'no'}" data-mytest="${i}">тест ${i + 1} ${r.ok ? '✓' : '✗'}</button>`).join('')}</div><p>${nOk === res.length && checkRules(this.w, t, code).every(r => r.ok) ? '<b class="good">Все тесты пройдены и требования выполнены — работу можно сдавать.</b>' : nOk === res.length ? '<b class="bad">Все тесты пройдены, но не выполнены требования задания (список выше) — на сдаче это заметят.</b>' : `<b class="bad">Пройдено ${nOk} из ${res.length}.</b> Нажмите на тест, чтобы увидеть посимвольную сверку.`}</p>`;
+    const ready = nOk === res.length && checkRules(this.w, t, code).every(r => r.ok);
+    out.innerHTML = (ready ? `<div class="wk-stamp${motion() ? ' anim' : ''}"><b>Готово к сдаче</b><span>${label(this.w)} · ${res.length} из ${res.length} тестов · требования выполнены</span></div>` : '') + `<div class="wk-tchips">${res.map((r, i) => `<button class="wk-tc ${r.ok ? 'ok' : 'no'}" data-mytest="${i}">тест ${i + 1} ${r.ok ? '✓' : '✗'}</button>`).join('')}</div><p>${nOk === res.length && checkRules(this.w, t, code).every(r => r.ok) ? '<b class="good">Все тесты пройдены и требования выполнены — работу можно сдавать.</b>' : nOk === res.length ? '<b class="bad">Все тесты пройдены, но не выполнены требования задания (список выше) — на сдаче это заметят.</b>' : `<b class="bad">Пройдено ${nOk} из ${res.length}.</b> Нажмите на тест, чтобы увидеть посимвольную сверку.`}</p>`;
     this.myRes = res;
     const firstBad = res.findIndex(r => !r.ok);
     this.showMyTest(firstBad >= 0 ? firstBad : 0);

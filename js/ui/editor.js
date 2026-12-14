@@ -405,7 +405,7 @@ export class Editor {
   /** Сдвинуть поля шаблона после правки внутри текущего поля. */
   trackSnippet() {
     const sn = this.snip;
-    if (!sn) return;
+    if (!sn || this._mirroring) return;
     const delta = this.ta.value.length - sn.len;
     sn.len = this.ta.value.length;
     const cur = sn.stops[sn.idx];
@@ -416,20 +416,27 @@ export class Editor {
     cur.end += delta;
     for (const r of all) if (r !== cur && r.start >= oldEnd) { r.start += delta; r.end += delta; }
     // зеркала: то же имя в других местах шаблона повторяет набранное
+    // правка вставляется через insertText, а не через ta.value: так сохраняется история Ctrl+Z
     if (cur.mirrors?.length) {
       const ta = this.ta;
-      let val = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
-      const txt = val.slice(cur.start, cur.end);
-      for (const m of [...cur.mirrors].sort((x, y) => y.start - x.start)) {
-        if (val.slice(m.start, m.end) === txt) continue;
-        const d = txt.length - (m.end - m.start), mEnd = m.end;
-        val = val.slice(0, m.start) + txt + val.slice(mEnd);
-        for (const r of all) if (r !== m && r.start >= mEnd) { r.start += d; r.end += d; }
-        if (a >= mEnd) a += d;
-        if (b >= mEnd) b += d;
-        m.end = m.start + txt.length;
-      }
-      if (val !== ta.value) { ta.value = val; ta.setSelectionRange(a, b); sn.len = val.length; }
+      let a = ta.selectionStart, b = ta.selectionEnd;
+      const txt = ta.value.slice(cur.start, cur.end);
+      this._mirroring = true;
+      try {
+        for (const m of [...cur.mirrors].sort((x, y) => y.start - x.start)) {
+          if (ta.value.slice(m.start, m.end) === txt) continue;
+          const d = txt.length - (m.end - m.start), mEnd = m.end;
+          ta.setSelectionRange(m.start, mEnd);
+          const ok = document.execCommand && (txt ? document.execCommand('insertText', false, txt) : document.execCommand('delete'));
+          if (!ok) ta.setRangeText(txt, m.start, mEnd, 'end');
+          for (const r of all) if (r !== m && r.start >= mEnd) { r.start += d; r.end += d; }
+          if (a >= mEnd) a += d;
+          if (b >= mEnd) b += d;
+          m.end = m.start + txt.length;
+        }
+      } finally { this._mirroring = false; }
+      ta.setSelectionRange(a, b);
+      sn.len = ta.value.length;
     }
     this.renderSnipMarks();
   }
