@@ -24,6 +24,10 @@ function testBank() {
 }
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 import { TASKS, compareOutput } from '../content/tasks.js';
+import { offlineExpected, checkOffline } from './practice.js';
+
+/** Работы «на компьютере» в песочнице запускаются на уменьшенных данных. */
+const sandbox = (t, code) => (t?.offline?.demo || []).reduce((c, [from, to]) => c.replace(from, to), code);
 import { compile, Interpreter, RuntimeError } from '../compiler/index.js';
 import { highlight } from '../ui/highlight.js';
 import { esc } from '../universe/explain.js';
@@ -225,7 +229,7 @@ export class WorksPage {
   // ——— анимация 2: разметка вывода — какой спецификатор что напечатал ———
   renderLayout(input) {
     const box = this.main.querySelector('[data-layout]');
-    const r = run(this.t.solution, input + '\n', { outLog: true });
+    const r = run(sandbox(this.t, this.t.solution), input + '\n', { outLog: true });
     const segs = [];
     let k = 0;
     for (const e of r.log || []) {
@@ -365,14 +369,20 @@ export class WorksPage {
     const w = this.w, t = this.t, m = w.mistakes[i];
     const box = this.main.querySelector(`[data-cmpbox="${i}"]`);
     const inp = (m.input ?? w.input ?? t.tests[0]) + '\n';
-    const good = run(t.solution, inp).output;
-    const bad = run(applyMistake(t.solution, m), inp, { stepLimit: 2_000_000 });
+    const good = run(sandbox(t, t.solution), inp).output;
+    const bad = run(sandbox(t, applyMistake(t.solution, m)), inp, { stepLimit: 2_000_000 });
     this.compareView(box, good, bad.output, { gotLabel: 'с ошибкой', error: bad.error });
     if (m.input) box.insertAdjacentHTML('afterbegin', `<p class="muted">Ввод для сравнения: <code>${esc(m.input.replace(/\n/g, ' ⏎ '))}</code></p>`);
   }
 
   renderMine() {
     const box = this.main.querySelector('[data-mine]');
+    if (this.t.offline) {
+      const code = store.get('practice.code.' + this.t.id, '') || '';
+      const rules = code.trim() ? checkRules(this.w, this.t, code) : [];
+      box.innerHTML = `<p>Эта работа считается на компьютере (${esc(this.t.offline.steps)}). Запустите свою программу у себя и вставьте её вывод — сверка будет посимвольной${this.t.offline.rows ? ', по строкам из шаблона задания' : ''}.</p>${rules.length ? `<ul class="wk-rules mine">${rules.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span class="wk-ri">${r.ok ? '✓' : '✗'}</span>${esc(r.msg)}</li>`).join('')}</ul>` : ''}<textarea class="wk-paste" data-mypaste spellcheck="false" placeholder="Вставьте сюда всё, что напечатала программа"></textarea><div class="wk-st-a"><button class="btn primary" data-mypastecheck>Сверить вывод</button><a class="btn ghost" href="#/practice/${this.t.id}">Открыть в «Задачах»</a></div><div class="wk-tests" data-mytests></div><div class="wk-cmp" data-mycmp hidden></div>`;
+      return;
+    }
     const code = store.get('practice.code.' + this.t.id, null);
     if (!code || !code.trim()) {
       box.innerHTML = `<p>Своего решения этой работы пока нет. Напишите его в разделе «Задачи» — код сохраняется автоматически, — и вернитесь сюда: программа будет прогнана на всех ${this.t.tests.length} тестах и сверена с эталоном посимвольно.</p><a class="btn primary" href="#/practice/${this.t.id}">Написать решение</a>`;
@@ -380,6 +390,19 @@ export class WorksPage {
     }
     const rules = checkRules(this.w, this.t, code);
     box.innerHTML = `<p>Найдено ваше решение из раздела «Задачи» (${code.split('\n').length} строк). Проверка прогонит его на всех тестах.</p>${rules.length ? `<ul class="wk-rules mine">${rules.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span class="wk-ri">${r.ok ? '✓' : '✗'}</span>${esc(r.msg)}</li>`).join('')}</ul>` : ''}<div class="wk-st-a"><button class="btn primary" data-mycheck>Проверить моё решение</button><a class="btn ghost" href="#/practice/${this.t.id}">Открыть в «Задачах»</a></div><div class="wk-tests" data-mytests></div><div class="wk-cmp" data-mycmp hidden></div>`;
+  }
+  /** Работы «на компьютере»: сверка вставленного вывода. */
+  checkPasted() {
+    const t = this.t, got = this.main.querySelector('[data-mypaste]').value.replace(/\r/g, '');
+    const out = this.main.querySelector('[data-mytests]'), box = this.main.querySelector('[data-mycmp]');
+    if (!got.trim()) { out.innerHTML = '<p class="bad">Сначала вставьте вывод программы.</p>'; return; }
+    const r = checkOffline(t, got);
+    // для сверки по строкам шаблона неизвестные строки берём из вывода студента
+    let exp = r.exp || offlineExpected(t);
+    if (t.offline.rows) { const gl = got.split('\n'); exp = exp.split('\n').map((l, i) => (l === '…' ? (gl[i] ?? '') : l)).join('\n'); }
+    if (r.alt) exp = got;
+    out.innerHTML = (r.ok ? `<div class="wk-stamp${motion() ? ' anim' : ''}"><b>Готово к сдаче</b><span>${label(this.w)} · вывод совпадает${r.alt ? ' (альтернативный ответ)' : ''}</span></div>` : '') + `<p>${r.ok ? '<b class="good">Вывод совпадает.</b>' : `<b class="bad">Вывод не совпадает${r.bad ? ` в строках ${r.bad.join(', ')}` : ''}.</b>`}${r.alt ? ` <span class="muted">${esc(r.alt)}</span>` : ''}</p>`;
+    this.compareView(box, exp, got, { gotLabel: 'ваш вывод' });
   }
   checkMine() {
     const t = this.t, code = store.get('practice.code.' + t.id, '');
@@ -393,7 +416,8 @@ export class WorksPage {
     const res = t.tests.map((inp) => {
       const exp = run(t.solution, inp + '\n').output;
       const r = run(code, inp + '\n', { stepLimit: 3_000_000 });
-      return { inp, exp, got: r.output, error: r.error, ok: !r.error && compareOutput(r.output, exp, t.check || 'tail') };
+      const alt = !r.error && t.alts && t.tests.indexOf(inp) === 0 && t.alts.some(([x]) => compareOutput(r.output, x, t.check || 'tail'));
+      return { inp, exp, got: r.output, error: r.error, ok: !r.error && (compareOutput(r.output, exp, t.check || 'tail') || alt) };
     });
     const nOk = res.filter(r => r.ok).length;
     const ready = nOk === res.length && checkRules(this.w, t, code).every(r => r.ok);
@@ -485,7 +509,7 @@ export class WorksPage {
     if ((b = g('[data-stagego]'))) { this.showStage(Math.max(0, Math.min(this.w.stages.length - 1, this.stage + +b.dataset.stagego))); this.main.querySelector('#wk-build').scrollIntoView({ behavior: motion() ? 'smooth' : 'auto', block: 'start' }); return; }
     if (g('[data-runstage]')) {
       const pre = this.main.querySelector('[data-stageout]');
-      const r = run(this.stageCode(this.stage), (this.w.input ?? this.t.tests[0]) + '\n');
+      const r = run(sandbox(this.t, this.stageCode(this.stage)), (this.w.input ?? this.t.tests[0]) + '\n');
       pre.hidden = false;
       pre.innerHTML = r.compileError ? `<span class="bad">ошибка компиляции: строка ${r.compileError.line}: ${esc(r.compileError.message)}</span>` : visText(r.output || '(программа ничего не вывела)') + (r.error ? `\n<span class="bad">${esc(r.error.message)}</span>` : '');
       return;
@@ -499,10 +523,11 @@ export class WorksPage {
     if ((b = g('[data-more]'))) { b.nextElementSibling.hidden = false; b.remove(); return; }
     if ((b = g('[data-cmp]'))) { this.compareMistake(+b.dataset.cmp); return; }
     if (g('[data-mycheck]')) { this.checkMine(); return; }
+    if (g('[data-mypastecheck]')) { this.checkPasted(); return; }
     if ((b = g('[data-mytest]'))) { this.showMyTest(+b.dataset.mytest); return; }
     if ((b = g('[data-wkto]'))) { this.main.querySelector('#wk-' + b.dataset.wkto)?.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto', block: 'start' }); return; }
     if ((b = g('[data-open]'))) {
-      const code = b.dataset.open === 'stage' ? this.stageCode(this.stage) : this.t.solution;
+      const code = sandbox(this.t, b.dataset.open === 'stage' ? this.stageCode(this.stage) : this.t.solution);
       this.opts.openInLab?.(code, this.w.input ?? this.t.tests[0], `${label(this.w)}.c`);
       return;
     }

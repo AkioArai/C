@@ -18,7 +18,56 @@ function runProgram(compiled, stdin, stepLimit = 4_000_000) {
   return { output: it.output, steps: it.steps };
 }
 
+/** Ожидаемый вывод работы «на компьютере»: целиком или известные строки шаблона (остальные — «…»). */
+export function offlineExpected(task) {
+  const o = task.offline;
+  if (o.expected) return o.expected;
+  const n = Math.max(...o.rows.map(r => r[0])) + 1, lines = Array(n).fill('…');
+  for (const [i, txt] of o.rows) lines[i] = txt;
+  return lines.join('\n') + '\n';
+}
+/** Сверка вставленного вывода: { ok, alt, bad: [номера строк] }. */
+export function checkOffline(task, got) {
+  const o = task.offline, clean = (x) => x.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
+  if (o.expected) {
+    if (clean(got) === clean(o.expected)) return { ok: true };
+    const alt = (o.alts || []).find(([a]) => clean(got) === clean(a));
+    return alt ? { ok: true, alt: alt[1] } : { ok: false, exp: o.expected };
+  }
+  const lines = got.replace(/\r/g, '').split('\n');
+  const bad = o.rows.filter(([i, txt]) => (lines[i] || '').replace(/\s+$/, '') !== txt).map(([i]) => i + 1);
+  return { ok: !bad.length, bad, exp: offlineExpected(task) };
+}
+
+/* Гонка «компьютер против песочницы»: оценка времени по числу слагаемых. */
+export function offlineRace(t) {
+  const n = t.offline.count; if (!n) return '';
+  const sand = n / 70000, pc = Math.max(0.3, n / 1.2e8);
+  const fmt = (x) => x < 60 ? `≈ ${Math.round(x * 10) / 10} с` : `≈ ${Math.round(x / 60)} мин`;
+  return `<div class="off-race">
+    <div><span>gcc на компьютере</span><i class="pc"></i><em>${fmt(pc)}</em></div>
+    <div><span>песочница сайта</span><i class="sb"></i><em>${fmt(sand)}</em></div></div>`;
+}
+
+export function offlineRows(task, got) {
+  const o = task.offline, g = got.replace(/\r/g, '').replace(/\n+$/, '').split('\n');
+  const want = o.expected ? o.expected.replace(/\n+$/, '').split('\n') : null;
+  const n = want ? Math.max(want.length, g.length) : Math.max(g.length, ...o.rows.map(([i]) => i + 1));
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const mine = g[i] ?? '', exp = want ? want[i] : (o.rows.find(([k]) => k === i) || [])[1];
+    const st = exp === undefined ? (want ? 'bad' : 'skip') : mine.replace(/\s+$/, '') === exp.replace(/\s+$/, '') ? 'ok' : 'bad';
+    rows.push({ i, mine, exp, st });
+  }
+  return rows;
+}
+
+export function offlineRowsHtml(task, got) {
+  return `<ol class="off-rows">${offlineRows(task, got).map(({ i, mine, exp, st }) => `<li class="${st}" style="--d:${i * 70}ms"><b>${st === 'ok' ? '✓' : st === 'bad' ? '✗' : '·'}</b><span>${i + 1}</span><code>${esc(mine) || '<i>пусто</i>'}</code>${st === 'bad' && exp !== undefined ? `<code class="want">${esc(exp)}</code>` : ''}</li>`).join('')}</ol>`;
+}
+
 export function expectedFor(task, input) {
+  if (task.offline) return offlineExpected(task);
   const key = task.id + '|' + input;
   if (!expectedCache.has(key)) {
     const c = compile(task.solution);
@@ -142,13 +191,13 @@ export class PracticePage {
           <div class="task-top"><div class="kicker">${TASK_TOPICS[t.topic]}</div>
             <nav class="task-nav">${(() => { const i = TASKS.indexOf(t), p = TASKS[i - 1], n = TASKS[i + 1]; return `${p ? `<a class="tb-b" href="#/practice/${p.id}" title="Предыдущая: ${esc(p.title)}">‹</a>` : '<span class="tb-b" aria-disabled="true">‹</span>'}<span>${i + 1} / ${TASKS.length}</span>${n ? `<a class="tb-b" href="#/practice/${n.id}" title="Следующая: ${esc(n.title)}">›</a>` : '<span class="tb-b" aria-disabled="true">›</span>'}`; })()}</nav></div>
           <h1>${esc(t.title)}</h1>
-          <div class="task-badges"><span class="pill lvl-${t.level}">${LEVELS[t.level].name}</span>${solved[t.id] ? '<span class="pill ok">✓ решено</span>' : ''}<span class="pill">${t.tests.length} тестов</span>${t.topic === 'sr' || t.topic === 'exam' ? `<a class="pill wk-link" href="#/works/${t.id}">Подробный разбор →</a>` : ''}</div>
+          <div class="task-badges"><span class="pill lvl-${t.level}">${LEVELS[t.level].name}</span>${solved[t.id] ? '<span class="pill ok">✓ решено</span>' : ''}<span class="pill">${t.offline ? 'на компьютере' : t.tests.length + ' ' + (t.tests.length % 10 === 1 && t.tests.length % 100 !== 11 ? 'тест' : [2, 3, 4].includes(t.tests.length % 10) && ![12, 13, 14].includes(t.tests.length % 100) ? 'теста' : 'тестов')}</span>${t.topic === 'sr' || t.topic === 'exam' ? `<a class="pill wk-link" href="#/works/${t.id}">Подробный разбор →</a>` : ''}</div>
           ${t.text}
           <h3>Входные данные</h3><p>${t.input}</p>
           <h3>Выходные данные</h3><p>${t.output}</p>
           <h3>Пример${samples.length > 1 ? 'ы' : ''}</h3>
-          ${samples.map(inp => `<div class="samples"><div><div class="sh">ввод</div><pre>${esc(inp || '(нет)')}</pre></div><div><div class="sh">вывод</div><pre>${esc(expectedFor(t, inp))}</pre></div></div>`).join('')}
-          <p class="muted">Тестов: ${t.tests.length}. ${CHECK_NOTES[mode]}</p>
+          ${samples.map(inp => { const out = expectedFor(t, inp), wide = Math.max(...(inp + '\n' + out).split('\n').map(l => l.length)) > 34; return `<div class="samples${wide ? ' wide' : ''}"><div><div class="sh">ввод</div><pre>${esc(inp || '(нет)')}</pre></div><div><div class="sh">вывод</div><pre>${esc(out)}</pre></div></div>`; }).join('')}
+          ${t.offline ? `<div class="off-box"><b>Эта работа — на компьютере</b><p>Здесь ${esc(t.offline.steps)}: в песочнице сайта такой расчёт занял бы десятки минут. Напишите программу справа, скомпилируйте и запустите её у себя (gcc, Code::Blocks, Visual Studio), а вывод вставьте в поле под кнопкой «Проверить» — сайт сверит его посимвольно${t.offline.rows ? ' со строками из шаблона задания' : ''}.</p>${offlineRace(t)}<p class="muted">Чтобы посмотреть программу по шагам во вселенной, уменьшите параметры (например, ${esc((t.offline.demo?.[0] || ['', ''])[1])}).</p></div>` : `<p class="muted">Тестов: ${t.tests.length}. ${CHECK_NOTES[mode]}</p>`}
           <div data-hints></div>
           <p><button class="btn small" data-act="hint">Подсказка</button> <button class="btn small ghost" data-act="solution">Эталонное решение</button></p>
           <div data-solution></div>
@@ -161,6 +210,7 @@ export class PracticePage {
             <span class="muted" style="margin-left:auto;font-size:12px" data-diag-sum></span>
           </div>
           <div class="task-editor" data-ted></div>
+          ${t.offline ? '<div class="off-paste"><label for="off-out">Вывод вашей программы с компьютера</label><textarea id="off-out" data-offout spellcheck="false" placeholder="Скопируйте сюда всё, что напечатала программа, и нажмите «Проверить»"></textarea></div>' : ''}
           <div class="results" data-results></div>
         </div>
       </div>`;
@@ -202,6 +252,24 @@ export class PracticePage {
     if (now) f(); else this._lc = setTimeout(f, 450);
   }
 
+  checkOfflineTask(t, res) {
+    const got = this.main.querySelector('[data-offout]')?.value || '';
+    if (!got.trim()) {
+      res.innerHTML = '<div class="res-sum bad">Вставьте вывод программы с компьютера</div><p class="muted">Программа компилируется без ошибок. Запустите её у себя и вставьте всё, что она напечатала, в поле выше.</p>';
+      this.main.querySelector('[data-offout]')?.focus();
+      return;
+    }
+    const r = checkOffline(t, got);
+    if (r.ok) {
+      const solved = store.get('practice.solved', {}), first = !solved[t.id];
+      solved[t.id] = true; store.set('practice.solved', solved);
+      award('task', { first, level: t.level });
+      updateProgressPill(); this.renderList();
+    }
+    res.innerHTML = `<div class="res-sum ${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Вывод совпадает — работа решена.' : r.bad ? `Не совпали строки: ${r.bad.join(', ')}` : 'Вывод не совпадает с эталоном'}</div>${r.alt ? `<div class="res-alt">Принят альтернативный ответ. ${esc(r.alt)}</div>` : ''}` +
+      (r.alt ? '' : offlineRowsHtml(t, got)) + (r.ok ? '' : `<p class="muted" style="font-size:12.5px">Посимвольную сверку с подсказками — пробелы, минус ноль, лишний текст — смотрите в разделе «ЛР и СР», блок «Моё решение».</p>`);
+  }
+
   async check(t) {
     const res = this.main.querySelector('[data-results]');
     const btn = this.main.querySelector('[data-act="check"]');
@@ -212,6 +280,7 @@ export class PracticePage {
         c.errors.map(d => `<div class="res-diag">${esc(formatDiag(d, c.lines).join('\n'))}${d.hint ? '\n' + esc(d.hint) : ''}</div>`).join('');
       return;
     }
+    if (t.offline) { this.checkOfflineTask(t, res); return; }
     btn.disabled = true;
     const mode = t.check || 'tail';
     const results = [];
@@ -224,7 +293,9 @@ export class PracticePage {
       const exp = expectedFor(t, input);
       let r;
       try { r = runProgram(c, input + '\n'); } catch (e) { r = { output: '', error: { message: String(e.message || e) } }; }
-      const pass = !r.error && compareOutput(r.output, exp, mode);
+      const altHit = !r.error && t.alts && i === 0 ? t.alts.find(([a]) => compareOutput(r.output, a, mode)) : null;
+      const pass = !r.error && (compareOutput(r.output, exp, mode) || !!altHit);
+      if (altHit) this.altNote = altHit[1];
       results.push({ input, exp, got: r.output, error: r.error, pass });
       res.querySelector('.res-sum').textContent = `Тест ${i + 1} из ${t.tests.length}…`;
       live[i]?.classList.add(pass ? 'ok' : 'no');
@@ -245,7 +316,8 @@ export class PracticePage {
       this.renderList();
     }
     const firstFail = results.findIndex(r => !r.pass);
-    res.innerHTML = `<div class="res-head"><div class="res-sum ${all ? 'ok' : 'bad'}">${all ? 'Все тесты пройдены! Задача решена.' : `Пройдено ${passed} из ${results.length} тестов`}</div>
+    const altNote = this.altNote; this.altNote = null;
+    res.innerHTML = `<div class="res-head"><div class="res-sum ${all ? 'ok' : 'bad'}">${all ? 'Все тесты пройдены! Задача решена.' : `Пройдено ${passed} из ${results.length} тестов`}</div>${altNote ? `<div class="res-alt">Принят альтернативный ответ. ${esc(altNote)}</div>` : ''}
       <div class="res-chips">${results.map((r, i) => `<button class="${r.pass ? 'ok' : 'no'}" data-rt="${i}" title="Тест ${i + 1}">${r.pass ? '✓' : '✗'}</button>`).join('')}</div></div>` +
       results.map((r, i) => `<details class="res-test ${r.pass ? 'pass' : 'fail'}" ${i === firstFail ? 'open' : ''}>
         <summary>${r.pass ? '' : ''} Тест ${i + 1}${r.error ? ' — ошибка выполнения' : r.pass ? '' : ' — неверный ответ'}</summary>

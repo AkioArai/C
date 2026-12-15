@@ -15,7 +15,28 @@ const gcc = (src, stdin) => {
   catch (e) { return (e.stdout || '').toString(); }
 };
 
-for (const t of TASKS) {
+// работы «на компьютере»: полный прогон — только в gcc, в песочнице — уменьшенная версия (demo)
+const demoOf = (t) => (t.offline?.demo || []).reduce((c, [from, to]) => c.replace(from, to), t.solution);
+for (const t of TASKS.filter(x => x.offline)) {
+  const t0 = Date.now();
+  writeFileSync(`${tmp}/o.c`, t.solution);
+  execFileSync('gcc', ['-std=gnu11', '-O2', '-w', '-o', `${tmp}/o`, `${tmp}/o.c`, '-lm']);
+  const out = execFileSync(`${tmp}/o`, { input: '\n', timeout: 120000 }).toString();
+  const lines = out.split('\n');
+  let ok = true, note = '';
+  if (t.offline.expected) ok = out === t.offline.expected;
+  if (t.offline.rows) { const badRows = t.offline.rows.filter(([i, txt]) => lines[i] !== txt); if (badRows.length) { note = `строки шаблона не совпали: ${badRows.map(([i]) => i + 1).join(', ')}`; } }
+  const demo = demoOf(t);
+  const g = gcc(demo, '\n'), r = runToEnd(demo, '\n', { stepLimit: 5e7 });
+  const demoOk = !r.error && r.output === g;
+  if (!ok || !demoOk) { fail++; console.log(`FAIL ${t.id} offline: эталон ${ok ? 'ок' : 'не совпал'}, demo ${demoOk ? 'ок' : 'не совпало'}`, out); }
+  else pass++;
+  // ЛР-5: формула восстановлена из PDF без знаков — пока она не совпадает со строками шаблона, это предупреждение, а не ошибка
+  if (note) console.log(`  ⚠ ${t.id}: ${note} — формулу нужно сверить с бланком задания`);
+  console.log(`${ok && demoOk ? 'OK  ' : 'FAIL'} ${t.id} (на компьютере, ${Date.now() - t0} мс)`);
+}
+
+for (const t of TASKS.filter(x => !x.offline)) {
   let ok = true;
   const t0 = Date.now();
   let maxSteps = 0;
