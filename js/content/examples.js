@@ -129,7 +129,7 @@ int main(void) {
 `,
   },
   {
-    id: 'shtuki', group: 'Тема 2. Ветвления', title: 'switch: «штука / штуки / штук»',
+    id: 'shtuki', group: 'Тема 2. Ветвления', title: 'switch: «штука / штуки / штук» (по методичке)',
     stdin: '3\n',
     code: `#include <stdio.h>
 
@@ -328,20 +328,30 @@ int main(void) {
   {
     id: 'fp-bits', group: 'Тема 5. Плавающая точка', title: 'Биты float: знак, порядок, мантисса',
     code: `#include <stdio.h>
-#include <string.h>
 
 int main(void) {
     float f;
-    unsigned int u;
-    int i;
+    double m;
+    int e = 0, i, p, ex;
     scanf("%f", &f);
-    memcpy(&u, &f, sizeof u);          /* те же 4 байта как целое */
-    for (i = 31; i >= 0; i--) {
-        printf("%u", (u >> i) & 1);
-        if (i == 31 || i == 23)
-            printf(" ");               /* знак | порядок | мантисса */
+    printf("%d ", f < 0);              /* знак */
+    m = f < 0 ? -f : f;
+    while (m >= 2) { m = m / 2; e++; } /* порядок: приводим к 1 <= m < 2 */
+    while (m < 1)  { m = m * 2; e--; } /* (для f = 0 не подходит) */
+    ex = e + 127;
+    for (p = 128; p >= 1; p = p / 2) {
+        printf("%d", ex / p);          /* 8 бит порядка */
+        ex = ex % p;
     }
-    printf("\\nпорядок: %d\\n", (int)((u >> 23) & 255) - 127);
+    printf(" ");
+    m = m - 1;
+    for (i = 0; i < 23; i++) {         /* 23 бита мантиссы */
+        m = m * 2;
+        printf("%d", m >= 1);
+        if (m >= 1)
+            m = m - 1;
+    }
+    printf("\\nпорядок: %d\\n", e);
     return 0;
 }
 `,
@@ -372,19 +382,19 @@ int main(void) {
     id: 'num-bisect', group: 'Тема 6. Вычислительные методы', title: 'Деление отрезка пополам',
     code: `#include <stdio.h>
 
-double f(double x) {
-    return x * x * x - 2 * x - 5;    /* f(x) = 0 */
-}
-
 int main(void) {
-    double a = 2.0, b = 3.0, c;
+    double a = 2.0, b = 3.0, c, fa, fc;
     int n = 0;
+    fa = a * a * a - 2 * a - 5;      /* f(x) = x^3 - 2x - 5 */
     while (b - a > 1e-4) {
         c = (a + b) / 2;             /* середина */
-        if (f(a) * f(c) <= 0)
+        fc = c * c * c - 2 * c - 5;
+        if (fa * fc <= 0)
             b = c;                   /* корень слева */
-        else
+        else {
             a = c;                   /* корень справа */
+            fa = fc;
+        }
         n++;
     }
     printf("x = %.4f, делений: %d\\n", (a + b) / 2, n);
@@ -397,24 +407,23 @@ int main(void) {
     code: `#include <stdio.h>
 #include <math.h>
 
-double f(double x) {
-    return cos(x) - 0.3 * x;
-}
-
 int main(void) {
-    double a = -6.0, b = 6.0, h, l, r, c;
+    double a = -6.0, b = 6.0, h, l, r, c, x, fl, fc;
     int i, parts = 24;
     h = (b - a) / parts;
     for (i = 0; i < parts; i++) {
         l = a + i * h;
         r = l + h;
-        if (f(l) * f(r) > 0)
+        fl = cos(l) - 0.3 * l;       /* f(x) = cos x - 0.3x */
+        if (fl * (cos(r) - 0.3 * r) > 0)
             continue;                /* знак не меняется */
         while (r - l > 1e-6) {
             c = (l + r) / 2;
-            if (f(l) * f(c) <= 0) r = c; else l = c;
+            fc = cos(c) - 0.3 * c;
+            if (fl * fc <= 0) r = c; else { l = c; fl = fc; }
         }
-        printf("x = %9.6f   f(x) = %.1e\\n", (l + r) / 2, f((l + r) / 2));
+        x = (l + r) / 2;
+        printf("x = %9.6f   f(x) = %.1e\\n", x, cos(x) - 0.3 * x);
     }
     return 0;
 }

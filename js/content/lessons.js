@@ -257,9 +257,9 @@ ${D('<p>Самая частая ошибка новичка: <code>int sum;</cod
 ${C(`#include <stdio.h>
 
 int main(void) {
-    int i, sum;          /* sum не инициализирована! */
-    for (i = 1; i <= 3; i++)
-        sum += i;
+    int a, sum;          /* sum не инициализирована! */
+    a = 5;
+    sum = sum + a;       /* к «мусору» прибавляется 5 */
     printf("sum = %d\\n", sum);
     return 0;
 }`, 'Посмотрите на мусор')}
@@ -1298,17 +1298,30 @@ ${D('<p>Ожидать, что <code>0.1 + 0.2</code> в точности рав
 <p>155.625 = 1.0011011101<sub>2</sub> · 2<sup>7</sup>, p = 7.</p>
 <div class="bits vals"><span class="b-s">0<b>плюс</b></span><span class="b-e">10000110<b>7 + 127 = 134</b></span><span class="b-m">00110111010000000000000<b>дробная часть: .0011011101</b></span></div>
 ${C(`#include <stdio.h>
-#include <string.h>
 
 int main(void) {
     float f = 155.625f;
-    unsigned int u;
-    int i;
-    memcpy(&u, &f, sizeof u);          /* те же 4 байта как целое число */
-    for (i = 31; i >= 0; i--) {
-        printf("%u", (u >> i) & 1);    /* бит номер i */
-        if (i == 31 || i == 23)
-            printf(" ");               /* знак | порядок | мантисса */
+    double m;
+    int e = 0, i, p, ex;
+    /* знак */
+    printf("%d ", f < 0);
+    m = f < 0 ? -f : f;
+    /* порядок: делим или умножаем на 2, пока 1 <= m < 2 (f != 0) */
+    while (m >= 2) { m = m / 2; e++; }
+    while (m < 1)  { m = m * 2; e--; }
+    ex = e + 127;                      /* смещённый порядок — 8 бит */
+    for (p = 128; p >= 1; p = p / 2) {
+        printf("%d", ex / p);          /* очередной бит порядка */
+        ex = ex % p;
+    }
+    printf(" ");
+    /* мантисса: 23 бита дробной части m - 1 */
+    m = m - 1;
+    for (i = 0; i < 23; i++) {
+        m = m * 2;
+        printf("%d", m >= 1);          /* очередной бит после запятой */
+        if (m >= 1)
+            m = m - 1;
     }
     printf("\\n");
     return 0;
@@ -1524,15 +1537,13 @@ ${N('<p>Если функция f(x) <b>непрерывна</b> на отрез
 <p>Проверить «разные знаки» в программе удобно произведением: <code>f(a) * f(b) &lt; 0</code>.</p>
 ${C(`#include <stdio.h>
 
-double f(double x) {
-    return x * x * x - 2 * x - 5;    /* левая часть уравнения */
-}
-
 int main(void) {
-    double a = 2.0, b = 3.0;
-    printf("f(%.1f) = %.3f\\n", a, f(a));
-    printf("f(%.1f) = %.3f\\n", b, f(b));
-    if (f(a) * f(b) < 0)
+    double a = 2.0, b = 3.0, fa, fb;
+    fa = a * a * a - 2 * a - 5;      /* левая часть уравнения в точке a */
+    fb = b * b * b - 2 * b - 5;      /* и в точке b */
+    printf("f(%.1f) = %.3f\\n", a, fa);
+    printf("f(%.1f) = %.3f\\n", b, fb);
+    if (fa * fb < 0)
         printf("Знаки разные: на [%.1f; %.1f] есть корень\\n", a, b);
     else
         printf("Знаки одинаковые: корень не гарантирован\\n");
@@ -1566,19 +1577,19 @@ ${W('<p>Условие «разные знаки» гарантирует <b>х�
 <p>На рисунке f(a) &lt; 0, f(b) &gt; 0 и f(c) &gt; 0. Знаки на концах [a, c] разные — значит, корень там, и дальше делим отрезок [a, c].</p>
 ${C(`#include <stdio.h>
 
-double f(double x) {
-    return x * x * x - 2 * x - 5;
-}
-
 int main(void) {
-    double a = 2.0, b = 3.0, c, eps = 1e-6;
+    double a = 2.0, b = 3.0, c, eps = 1e-6, fa, fc;
     int n = 0;                       /* счётчик делений */
+    fa = a * a * a - 2 * a - 5;      /* f(x) = x^3 - 2x - 5 в левом конце */
     while (b - a > eps) {
         c = (a + b) / 2;             /* середина отрезка */
-        if (f(a) * f(c) <= 0)
+        fc = c * c * c - 2 * c - 5;
+        if (fa * fc <= 0)
             b = c;                   /* корень в левой половине */
-        else
+        else {
             a = c;                   /* корень в правой половине */
+            fa = fc;                 /* значение f в новом левом конце */
+        }
         n++;
     }
     printf("x = %.6f\\n", (a + b) / 2);
@@ -1590,25 +1601,25 @@ ${U('<p>Запустите по шагам и следите за карточк
 <p>Если корней несколько, исходный отрезок сначала делят на части и на каждой проверяют смену знака. Там, где знак меняется, запускают деление пополам.</p>
 ${C(`#include <stdio.h>
 
-double f(double x) {
-    return x * x - 2;                /* корни: -1.414214 и 1.414214 */
-}
-
 int main(void) {
-    double a = -3.0, b = 3.0, h, l, r, c;
+    double a = -3.0, b = 3.0, h, l, r, c, fl, fc;
     int i, parts = 8;
     h = (b - a) / parts;             /* длина одной части */
     for (i = 0; i < parts; i++) {
         l = a + i * h;
         r = l + h;
-        if (f(l) * f(r) > 0)
+        fl = l * l - 2;              /* f(x) = x^2 - 2, корни -1.414214 и 1.414214 */
+        if (fl * (r * r - 2) > 0)
             continue;                /* знак не меняется: корня нет */
         while (r - l > 1e-7) {
             c = (l + r) / 2;
-            if (f(l) * f(c) <= 0)
+            fc = c * c - 2;
+            if (fl * fc <= 0)
                 r = c;
-            else
+            else {
                 l = c;
+                fl = fc;
+            }
         }
         printf("%.6f\\n", (l + r) / 2);
     }
@@ -1639,23 +1650,20 @@ ${W('<p>Для этих двух способов погрешность най�
 ${C(`#include <stdio.h>
 #include <math.h>
 
-double f(double x) {
-    return cosh(x) - 4;              /* уравнение ch x = 4 */
-}
-
 int main(void) {
-    double a = 0.0, b = 3.0, c = 0, L = b - a;
+    double a = 0.0, b = 3.0, c = 0, L = b - a, p = 1;
     int n = 0;
     while (b - a > 1e-7) {           /* точность по оси абсцисс */
         c = (a + b) / 2;
-        if (f(a) * f(c) <= 0) b = c; else a = c;
+        if ((cosh(a) - 4) * (cosh(c) - 4) <= 0) b = c; else a = c;   /* уравнение ch x = 4 */
         n++;
+        p = p * 2;                   /* p = 2^n */
     }
     c = (a + b) / 2;
     printf("x  = %.7f\\n", c);
     printf("N  = %d\\n", n);
-    printf("L / 2^N = %.10f\\n", L / pow(2, n));
-    printf("ef = %.8f\\n", fabs(f(c)));   /* погрешность по оси ординат */
+    printf("L / 2^N = %.10f\\n", L / p);
+    printf("ef = %.8f\\n", fabs(cosh(c) - 4));   /* погрешность по оси ординат */
     return 0;
 }`, 'Две оценки точности')}
 <h2>Сколько делений нужно</h2>
@@ -2343,12 +2351,17 @@ int main(void) {
 
 long int fact(int i, int level) {
     long int r;
-    printf("%*sуровень %d: спуск, i=%d\\n", 2 * level, "", level, i);
+    int k;
+    for (k = 0; k < level; k++)      /* отступ: два пробела на уровень */
+        printf("  ");
+    printf("уровень %d: спуск, i=%d\\n", level, i);
     if (i == 1)
         r = 1;
     else
         r = i * fact(i - 1, level + 1);
-    printf("%*sуровень %d: возврат %ld\\n", 2 * level, "", level, r);
+    for (k = 0; k < level; k++)
+        printf("  ");
+    printf("уровень %d: возврат %ld\\n", level, r);
     return r;
 }`, 'Трассировка факториала')}
 ${U('<p>Запустите пример по шагам. Справа на поле памяти появляется <b>таблица трассировки</b>: строка уровня добавляется на спуске, а графа «возврат» заполняется, когда этот уровень завершается. Ждущие кадры заштрихованы, а у каждого кадра написан его уровень.</p>')}
